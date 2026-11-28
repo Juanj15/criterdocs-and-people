@@ -32,6 +32,10 @@ th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--bord
 .estado.ACTIVO { background: #e8f5ec; color: var(--ok); }
 .estado.INACTIVO { background: #fff4e0; color: var(--pend); }
 .estado.GENERADA { background: #e7eefa; color: var(--azul); }
+/* Estado del envío por correo de un documento generado (HU-06). */
+.estado.PENDIENTE { background: #eef0f3; color: #4a5565; }
+.estado.ENVIADO { background: #e8f5ec; color: var(--ok); }
+.estado.ERROR { background: #fdecea; color: var(--error); }
 /* Fila de una cuenta que no se pudo generar en el corte (HU-04). */
 tr.con-error td { color: var(--error); background: #fdecea; }
 .nota { color: var(--pend); font-size: 14px; }

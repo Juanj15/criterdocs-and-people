@@ -24,6 +24,7 @@ from app.servicios.servicio_colaborador import ServicioColaborador
 from app.servicios.servicio_contrato import ServicioContrato
 from app.servicios.servicio_cuenta_cobro import ServicioCuentaCobro
 from app.servicios.servicio_documentos import ServicioDocumentos
+from app.servicios.servicio_trazabilidad import ServicioTrazabilidad
 
 
 @dataclass
@@ -45,6 +46,7 @@ class Contenedor:
     documentos: ServicioDocumentos
     contratos: ServicioContrato
     cuentas: ServicioCuentaCobro
+    trazabilidad: ServicioTrazabilidad
 
 
 def _repositorios(configuracion: Configuracion) -> Repositorios:
@@ -77,4 +79,5 @@ def construir_contenedor(configuracion: Configuracion) -> Contenedor:
                                    repositorios.plantillas),
         cuentas=ServicioCuentaCobro(repositorios.colaboradores, repositorios.contratos,
                                     repositorios.cuentas),
+        trazabilidad=ServicioTrazabilidad(repositorios.colaboradores, repositorios.trazabilidad),
     )

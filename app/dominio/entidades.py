@@ -179,6 +179,13 @@ class EventoTrazabilidad(Enum):
     ENVIO_FALLIDO = "ENVIO_FALLIDO"
 
 
+class EstadoEnvio(Enum):
+    """Estado del envío de un documento por correo. No se guarda: se deduce de los eventos."""
+    PENDIENTE = "PENDIENTE"
+    ENVIADO = "ENVIADO"
+    ERROR = "ERROR"
+
+
 # Mientras no exista el inicio de sesión, el registro guarda el rol de quien disparó el
 # evento, o SISTEMA cuando lo hizo un proceso (el corte de cuentas de cobro).
 USUARIO_SISTEMA = "SISTEMA"
