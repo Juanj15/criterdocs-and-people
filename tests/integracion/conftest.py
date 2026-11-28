@@ -51,15 +51,26 @@ def motor():
     motor_pruebas.dispose()
 
 
-@pytest.fixture(autouse=True)
-def base_limpia(motor):
-    """Deja las tablas vacías antes de cada prueba, sin borrar las plantillas base."""
+def _vaciar(motor) -> None:
+    """Vacía las tablas y deja vigentes las plantillas base."""
     tablas = [tabla for tabla in inspect(motor).get_table_names() if tabla not in TABLAS_FIJAS]
     with motor.begin() as conexion:
         if tablas:
             conexion.execute(text(
                 f"TRUNCATE TABLE {', '.join(tablas)} RESTART IDENTITY CASCADE"))
         conexion.execute(text("UPDATE plantilla_contrato SET vigente = true"))
+
+
+@pytest.fixture(autouse=True)
+def base_limpia(motor):
+    """Deja las tablas vacías antes y después de cada prueba, sin borrar las plantillas base.
+
+    Se limpia también al terminar para que `cdp_pruebas` quede lista si después se
+    levanta la aplicación contra ella (por ejemplo, para correr Newman con PostgreSQL).
+    """
+    _vaciar(motor)
+    yield
+    _vaciar(motor)
 
 
 @pytest.fixture
