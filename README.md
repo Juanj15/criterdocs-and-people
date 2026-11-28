@@ -17,15 +17,15 @@ El backlog tiene 9 historias de usuario (RTF2). Se entregaron 5, más el cambio 
 
 | Historia | Jira | Sprint | Estado | PR |
 |---|---|---|---|---|
-| HU-01 · Registro de colaborador | CDP-10 | 1 a 3 | **Entregada** | #1, #2, #3, #4, #5, #8, #9, #10 |
+| HU-01 · Registro de colaborador | CDP-10 | 1 a 4 | **Entregada** | #1, #2, #3, #4, #5, #8, #9, #10 |
 | HU-02 · Generación automática de contratos | CDP-11 | 3 (planeada para el 2) | **Entregada** | #6, #7 |
-| HU-03 · Consulta de documentos | Backlog | — | Fuera de alcance | — |
+| HU-03 · Consulta de documentos | CDP-15 | — | Fuera de alcance | — |
 | HU-04 · Generación automática de cuentas de cobro | CDP-12 | 4 (planeada para el 3) | **Entregada** | #17, #18, #19, #20 |
 | HU-05 · Envío automático de documentos | CDP-13 | 5 | **Entregada** | #23, #24 |
 | HU-06 · Registro de trazabilidad | CDP-14 | 5 | **Entregada** | #21, #22 |
-| HU-07 · Visualización de estado de documentos | Backlog | — | Fuera de alcance | — |
-| HU-08 · Consulta de información consolidada | Backlog | — | Fuera de alcance | — |
-| HU-09 · Seguimiento de procesos administrativos | Backlog | — | Fuera de alcance | — |
+| HU-07 · Visualización de estado de documentos | CDP-16 | — | Fuera de alcance | — |
+| HU-08 · Consulta de información consolidada | CDP-17 | — | Fuera de alcance | — |
+| HU-09 · Seguimiento de procesos administrativos | CDP-18 | — | Fuera de alcance | — |
 | Base de datos PostgreSQL en Docker (tarea técnica) | CDP-53 | 4 | **Entregada** | #14, #15, #16 |
 | Hallazgos pendientes de la caja negra | CDP-49 | — | En espera | — |
 | Documentación, diagramas y cierre | CDP-39, CDP-57, CDP-73 | 3 a 5 | Entregada | #11, #12, #13 y el de este README |
@@ -33,6 +33,7 @@ El backlog tiene 9 historias de usuario (RTF2). Se entregaron 5, más el cambio 
 Lo que cambió frente al plan:
 
 - **La HU-02 pasó del Sprint 2 al 3 y la HU-04 del 3 al 4.** La HU-02 no alcanzó en el Sprint 2; quedó anotado en la RTF4 y en CDP-11.
+- **La HU-01 se extendió hasta el Sprint 4.** La ficha del colaborador y el selector de perfil (PR #9 y #10) se hicieron en el Sprint 4, dentro de CDP-45 (ajustes de la RTF4 según la retroalimentación del profesor): varios casos de la HU-01 solo se podían hacer por la API.
 - **La base de datos se aplazó del Sprint 2 al 4.** Preferí terminar la HU-02 con sus pruebas antes de cambiar la persistencia. Como los servicios solo conocen el repositorio, el cambio no tocó su lógica.
 - **La HU-05 y la HU-06 se hicieron en orden inverso al número**: primero la trazabilidad (HU-06), porque el envío (HU-05) registra sus eventos en ella.
 
