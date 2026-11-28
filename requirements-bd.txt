@@ -1,0 +1,5 @@
+-r requirements.txt
+SQLAlchemy==2.0.58
+alembic==1.20.1
+psycopg[binary]==3.3.9
+python-dotenv==1.2.4
