@@ -9,8 +9,16 @@ from pathlib import Path
 import pytest
 from alembic import command
 from alembic.config import Config
+from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.exc import OperationalError
+
+from app.api.main import crear_app
+from app.configuracion import Configuracion
+from app.persistencia.sql.conexion import crear_sesiones
+from app.persistencia.sql.repositorio_colaborador import RepositorioColaboradorSQL
+from app.persistencia.sql.repositorio_contrato import RepositorioContratoSQL
+from app.persistencia.sql.repositorio_plantilla import RepositorioPlantillaSQL
 
 RAIZ = Path(__file__).resolve().parents[2]
 URL_PRUEBAS = os.environ.get(
@@ -52,3 +60,44 @@ def base_limpia(motor):
             conexion.execute(text(
                 f"TRUNCATE TABLE {', '.join(tablas)} RESTART IDENTITY CASCADE"))
         conexion.execute(text("UPDATE plantilla_contrato SET vigente = true"))
+
+
+@pytest.fixture
+def sesiones(motor):
+    """Fábrica de sesiones sobre la base de pruebas (con el esquema ya migrado)."""
+    fabrica = crear_sesiones(motor.url.render_as_string(hide_password=False))
+    yield fabrica
+    fabrica.kw["bind"].dispose()
+
+
+@pytest.fixture
+def repo_colaboradores(sesiones):
+    """Repositorio de colaboradores en PostgreSQL."""
+    return RepositorioColaboradorSQL(sesiones)
+
+
+@pytest.fixture
+def repo_contratos(sesiones):
+    """Repositorio de contratos en PostgreSQL."""
+    return RepositorioContratoSQL(sesiones)
+
+
+@pytest.fixture
+def repo_plantillas(sesiones):
+    """Repositorio de plantillas en PostgreSQL."""
+    return RepositorioPlantillaSQL(sesiones)
+
+
+@pytest.fixture
+def aplicacion_bd(motor):
+    """Aplicación conectada a la base de pruebas, como cuando se define CDP_BD_URL."""
+    aplicacion = crear_app(Configuracion(
+        bd_url=motor.url.render_as_string(hide_password=False)))
+    yield aplicacion
+    aplicacion.state.contenedor.repositorios.motor.dispose()
+
+
+@pytest.fixture
+def cliente_bd(aplicacion_bd):
+    """Cliente de la API sobre la aplicación con PostgreSQL."""
+    return TestClient(aplicacion_bd)
