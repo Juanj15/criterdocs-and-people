@@ -56,3 +56,17 @@ def test_los_estilos_comunes_tienen_la_etiqueta_de_la_cuenta_y_la_fila_con_error
 
     assert ".estado.GENERADA" in respuesta.text
     assert "tr.con-error" in respuesta.text
+
+
+def test_la_ficha_tiene_el_boton_reenviar_solo_para_el_auxiliar():
+    pagina = cliente.get("/ficha").text
+
+    assert 'class="solo-auxiliar" data-reenviar' in pagina
+    assert ">Reenviar<" in pagina
+
+
+def test_la_pantalla_de_contratos_avisa_cuando_el_correo_no_se_pudo_enviar():
+    pagina = cliente.get("/contratos").text
+
+    assert ("Contrato generado, pero no se pudo enviar el correo. "
+            "Puede reenviarlo desde el historial documental.") in pagina

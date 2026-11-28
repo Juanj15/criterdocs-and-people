@@ -171,13 +171,17 @@ def cliente(aplicacion):
 
 
 @pytest.fixture
-def laura_con_cuenta(aplicacion, cliente):
-    """Laura con la cuenta 7 generada por el corte. Devuelve su id."""
-    repositorios = aplicacion.state.contenedor.repositorios
-    laura = Escenario(repositorios.colaboradores, repositorios.contratos,
-                      repositorios.cuentas).colaborador("Laura Gómez", "1037654321",
-                                                        historicas=6)
-    cliente.post("/cuentas-cobro/cortes", json={"periodo": NOVIEMBRE}, headers=ADMIN)
+def laura_con_cuenta(aplicacion):
+    """Laura con la cuenta 7 generada por el método del sistema. Devuelve su id.
+
+    El corte se genera con el servicio y no por la API, que además envía los correos
+    (HU-05): aquí interesa una cuenta recién generada, todavía sin enviar.
+    """
+    contenedor = aplicacion.state.contenedor
+    laura = Escenario(contenedor.repositorios.colaboradores, contenedor.repositorios.contratos,
+                      contenedor.repositorios.cuentas).colaborador("Laura Gómez", "1037654321",
+                                                                   historicas=6)
+    contenedor.cuentas.generar_cuentas_del_periodo(NOVIEMBRE)
     return laura.id_colaborador
 
 

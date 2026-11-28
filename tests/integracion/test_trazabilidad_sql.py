@@ -183,8 +183,12 @@ def test_api_el_contrato_y_el_corte_dejan_su_trazabilidad_en_postgresql(cliente_
 
     registros = aplicacion_bd.state.contenedor.repositorios.trazabilidad.del_colaborador(
         id_colaborador)
+    numero = contrato.json()["contrato"]["numero"]
     assert (contrato.status_code, corte.status_code) == (201, 201)
+    # Desde la HU-05 la API también envía cada documento (a Mailpit) y registra el envío.
     assert [(r.tipo_documento, r.evento.value, r.numero_documento, r.usuario)
             for r in registros] == [
-        (CONTRATO, "GENERADO", contrato.json()["contrato"]["numero"], "ADMINISTRATIVO"),
-        (CUENTA, "GENERADO", "1", "SISTEMA")]
+        (CONTRATO, "GENERADO", numero, "ADMINISTRATIVO"),
+        (CONTRATO, "ENVIADO", numero, "ADMINISTRATIVO"),
+        (CUENTA, "GENERADO", "1", "SISTEMA"),
+        (CUENTA, "ENVIADO", "1", "SISTEMA")]

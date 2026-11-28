@@ -128,7 +128,12 @@
     if (boton.dataset.vinculacion) {               // generar el contrato
       const r = await api(`/colaboradores/${idColaborador}/vinculaciones/${boton.dataset.vinculacion}/contrato`, { method: "POST" });
       if (r.ok) await cargarTodo();
-      avisar(r.ok, r.ok ? `${r.cuerpo.mensaje}: ${r.cuerpo.contrato.numero}.` : textoError(r.cuerpo));
+      // El contrato queda generado aunque el correo falle (HU-05): se avisa y se puede reenviar.
+      if (r.ok && r.cuerpo.envio.estado === "ERROR") {
+        avisar(false, "Contrato generado, pero no se pudo enviar el correo. Puede reenviarlo desde el historial documental.");
+      } else {
+        avisar(r.ok, r.ok ? `${r.cuerpo.mensaje}: ${r.cuerpo.contrato.numero}.` : textoError(r.cuerpo));
+      }
     }
 
     if (boton.dataset.contrato) {                  // descargar el PDF

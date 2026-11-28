@@ -87,8 +87,11 @@
     });
     errores = r.ok ? r.cuerpo.errores : [];
     await cargar();
-    // Verde si todo salió bien; rojo si el corte no se generó o si alguna cuenta falló.
-    avisar(r.ok && errores.length === 0, r.ok ? r.cuerpo.mensaje : textoError(r.cuerpo));
+    // Verde si todo salió bien; rojo si el corte no se generó, si alguna cuenta falló o
+    // si algún correo no se pudo enviar (HU-05).
+    const sinEnviar = r.ok ? r.cuerpo.envios.fallidos : 0;
+    const aviso = sinEnviar ? `${r.cuerpo.mensaje}. No se pudo enviar el correo de ${sinEnviar} cuenta(s): puede reenviarlas desde el historial documental de cada colaborador.` : r.cuerpo.mensaje;
+    avisar(r.ok && errores.length === 0 && sinEnviar === 0, r.ok ? aviso : textoError(r.cuerpo));
   });
 
   document.getElementById("cuentas").addEventListener("click", async (evento) => {

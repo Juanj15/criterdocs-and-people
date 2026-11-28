@@ -4,9 +4,6 @@ Es el único sitio que sabe si los datos van a memoria o a PostgreSQL: los
 servicios reciben sus repositorios por el constructor y no notan la diferencia.
 """
 from dataclasses import dataclass
-from typing import Any, Optional
-
-from sqlalchemy import Engine
 
 from app.configuracion import Configuracion
 from app.persistencia.repositorio_colaborador import RepositorioColaboradorMemoria
@@ -14,6 +11,7 @@ from app.persistencia.repositorio_contrato import RepositorioContratoMemoria
 from app.persistencia.repositorio_cuenta_cobro import RepositorioCuentaCobroMemoria
 from app.persistencia.repositorio_plantilla import RepositorioPlantillaMemoria
 from app.persistencia.repositorio_trazabilidad import RepositorioTrazabilidadMemoria
+from app.persistencia.repositorios import Repositorios
 from app.persistencia.sql.conexion import crear_motor, crear_sesiones
 from app.persistencia.sql.repositorio_colaborador import RepositorioColaboradorSQL
 from app.persistencia.sql.repositorio_contrato import RepositorioContratoSQL
@@ -26,18 +24,8 @@ from app.servicios.servicio_colaborador import ServicioColaborador
 from app.servicios.servicio_contrato import ServicioContrato
 from app.servicios.servicio_cuenta_cobro import ServicioCuentaCobro
 from app.servicios.servicio_documentos import ServicioDocumentos
+from app.servicios.servicio_envio import ServicioEnvio
 from app.servicios.servicio_trazabilidad import ServicioTrazabilidad
-
-
-@dataclass
-class Repositorios:
-    """Repositorios de la aplicación; en memoria o en PostgreSQL, con la misma interfaz."""
-    colaboradores: Any
-    contratos: Any
-    plantillas: Any
-    cuentas: Any
-    trazabilidad: Any
-    motor: Optional[Engine] = None   # conexión a PostgreSQL; None cuando todo va en memoria
 
 
 @dataclass
@@ -50,6 +38,7 @@ class Contenedor:
     cuentas: ServicioCuentaCobro
     trazabilidad: ServicioTrazabilidad
     enviador: EnviadorCorreo
+    envios: ServicioEnvio
 
 
 def _repositorios(configuracion: Configuracion) -> Repositorios:
@@ -82,6 +71,7 @@ def _enviador(configuracion: Configuracion) -> EnviadorCorreo:
 def construir_contenedor(configuracion: Configuracion) -> Contenedor:
     """Crea los repositorios y los servicios de una aplicación."""
     repositorios = _repositorios(configuracion)
+    enviador = _enviador(configuracion)
     return Contenedor(
         repositorios=repositorios,
         colaboradores=ServicioColaborador(repositorios.colaboradores),
@@ -91,5 +81,6 @@ def construir_contenedor(configuracion: Configuracion) -> Contenedor:
         cuentas=ServicioCuentaCobro(repositorios.colaboradores, repositorios.contratos,
                                     repositorios.cuentas),
         trazabilidad=ServicioTrazabilidad(repositorios.colaboradores, repositorios.trazabilidad),
-        enviador=_enviador(configuracion),
+        enviador=enviador,
+        envios=ServicioEnvio(repositorios, enviador),
     )

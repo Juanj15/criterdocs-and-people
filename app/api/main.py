@@ -13,11 +13,12 @@ from fastapi import APIRouter, FastAPI, File, Form, Request, UploadFile
 from fastapi.responses import HTMLResponse, JSONResponse, Response
 from pydantic import BaseModel
 
-from app.api import cuentas, trazabilidad
+from app.api import cuentas, envios, trazabilidad
 from app.api.comun import Sesion, responder
 from app.api.contenedor import construir_contenedor
 from app.configuracion import Configuracion
-from app.dominio.entidades import Colaborador, Contrato, EstadoColaborador, FormaPago
+from app.dominio.entidades import (Colaborador, Contrato, EstadoColaborador, FormaPago,
+                                   TipoDocumentoGenerado)
 from app.persistencia.repositorio_colaborador import ErrorPersistencia
 from app.servicios.servicio_documentos import Archivo, validar_documentos
 
@@ -112,8 +113,8 @@ def _contrato(contrato: Contrato) -> dict:
             "nombre_archivo": contrato.nombre_archivo}
 
 
-def _respuesta(resultado) -> JSONResponse:
-    cuerpo = {}
+def _respuesta(resultado, **adicional) -> JSONResponse:
+    cuerpo = dict(adicional)
     datos = resultado.datos
     if isinstance(datos, Colaborador):
         cuerpo["id_colaborador"] = datos.id_colaborador
@@ -223,9 +224,18 @@ def consultar_documentos(id_colaborador: int, sesion: Sesion):
 
 @rutas.post("/colaboradores/{id_colaborador}/vinculaciones/{id_vinculacion}/contrato")
 def generar_contrato(id_colaborador: int, id_vinculacion: int, sesion: Sesion):
-    """Genera el contrato en PDF de una vinculación (CDP-27)."""
-    return _respuesta(sesion.servicios.contratos.generar_contrato(id_colaborador, id_vinculacion,
-                                                                  sesion.usuario))
+    """Genera el contrato en PDF de una vinculación (CDP-27) y lo envía por correo (HU-05).
+
+    El envío se dispara aquí, después de que el servicio responde, para no cambiar el
+    grafo de generar_contrato(). Si el correo falla, el contrato queda generado.
+    """
+    resultado = sesion.servicios.contratos.generar_contrato(id_colaborador, id_vinculacion,
+                                                            sesion.usuario)
+    if resultado.codigo != "CONTRATO_GENERADO":
+        return _respuesta(resultado)
+    envio = sesion.servicios.envios.enviar(
+        TipoDocumentoGenerado.CONTRATO, resultado.datos.id_contrato, sesion.usuario.rol.value)
+    return _respuesta(resultado, envio=envios.estado_del_envio_automatico(envio))
 
 
 @rutas.get("/colaboradores/{id_colaborador}/contratos")
@@ -271,6 +281,7 @@ def crear_app(configuracion: Optional[Configuracion] = None) -> FastAPI:
     aplicacion.include_router(rutas)
     aplicacion.include_router(cuentas.rutas)
     aplicacion.include_router(trazabilidad.rutas)
+    aplicacion.include_router(envios.rutas)
     aplicacion.add_exception_handler(ErrorPersistencia, _error_de_persistencia)
     return aplicacion
 
