@@ -20,6 +20,8 @@ from app.persistencia.sql.repositorio_contrato import RepositorioContratoSQL
 from app.persistencia.sql.repositorio_cuenta_cobro import RepositorioCuentaCobroSQL
 from app.persistencia.sql.repositorio_plantilla import RepositorioPlantillaSQL
 from app.persistencia.sql.repositorio_trazabilidad import RepositorioTrazabilidadSQL
+from app.servicios.enviador_correo import (EnviadorCorreo, EnviadorCorreoMemoria,
+                                           EnviadorCorreoSMTP)
 from app.servicios.servicio_colaborador import ServicioColaborador
 from app.servicios.servicio_contrato import ServicioContrato
 from app.servicios.servicio_cuenta_cobro import ServicioCuentaCobro
@@ -47,6 +49,7 @@ class Contenedor:
     contratos: ServicioContrato
     cuentas: ServicioCuentaCobro
     trazabilidad: ServicioTrazabilidad
+    enviador: EnviadorCorreo
 
 
 def _repositorios(configuracion: Configuracion) -> Repositorios:
@@ -68,6 +71,14 @@ def _repositorios(configuracion: Configuracion) -> Repositorios:
                         trazabilidad=trazabilidad)
 
 
+def _enviador(configuracion: Configuracion) -> EnviadorCorreo:
+    """Con base de datos se envía por SMTP (Mailpit en desarrollo); sin ella, en memoria."""
+    if configuracion.usa_base_de_datos:
+        return EnviadorCorreoSMTP(configuracion.smtp_host, configuracion.smtp_puerto,
+                                  configuracion.correo_remitente)
+    return EnviadorCorreoMemoria()
+
+
 def construir_contenedor(configuracion: Configuracion) -> Contenedor:
     """Crea los repositorios y los servicios de una aplicación."""
     repositorios = _repositorios(configuracion)
@@ -80,4 +91,5 @@ def construir_contenedor(configuracion: Configuracion) -> Contenedor:
         cuentas=ServicioCuentaCobro(repositorios.colaboradores, repositorios.contratos,
                                     repositorios.cuentas),
         trazabilidad=ServicioTrazabilidad(repositorios.colaboradores, repositorios.trazabilidad),
+        enviador=_enviador(configuracion),
     )

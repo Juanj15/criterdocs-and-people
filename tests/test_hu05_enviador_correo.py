@@ -59,13 +59,19 @@ def test_en01_un_destinatario_con_formato_invalido_se_rechaza(destinatario):
     with pytest.raises(ErrorEnvioCorreo, match="no tiene un formato válido"):
         enviador.enviar(correo(destinatario))
 
-    assert enviador.mensajes == []
+    assert not enviador.mensajes
 
 
 def test_los_enviadores_son_un_enviador_de_correo():
     """Así las pruebas pueden reemplazarlos con Mock(spec=EnviadorCorreo)."""
     assert issubclass(EnviadorCorreoMemoria, EnviadorCorreo)
     assert issubclass(EnviadorCorreoSMTP, EnviadorCorreo)
+
+
+def test_el_enviador_base_no_sabe_entregar_por_si_solo():
+    """Cada implementación define cómo entrega; la base solo revisa el destinatario."""
+    with pytest.raises(NotImplementedError):
+        EnviadorCorreo().enviar(correo())
 
 
 # ---------- enviador SMTP (EN-01, EN-02) ----------
@@ -164,5 +170,5 @@ def test_con_cdp_bd_url_la_aplicacion_usa_el_enviador_smtp_configurado():
     enviador = construir_contenedor(configuracion).enviador
 
     assert isinstance(enviador, EnviadorCorreoSMTP)
-    assert (enviador.host, enviador.puerto, enviador.remitente) == (
-        "mailpit", 2525, "contratacion@critertec.com")
+    assert vars(enviador) == {"host": "mailpit", "puerto": 2525,
+                              "remitente": "contratacion@critertec.com", "espera": 10}
