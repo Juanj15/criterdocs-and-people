@@ -6,13 +6,14 @@ contrato previo (8) -> plantilla vigente (10) -> generar PDF dentro de try (12-1
 """
 import logging
 from datetime import date
-from decimal import Decimal
 from typing import Optional, Tuple
 
 from app.dominio.entidades import (Colaborador, Contrato, FormaPago, PlantillaContrato, Rol,
                                    Usuario, Vinculacion)
 from app.dominio.resultado import Resultado
 from app.servicios.control_acceso import ControlAcceso
+from app.servicios.formato import fecha as _fecha
+from app.servicios.formato import pesos as _pesos
 from app.servicios.generador_pdf import ErrorGeneracionPDF, GeneradorPDF
 from app.servicios.servicio_documentos import validar_documentos
 
@@ -20,14 +21,6 @@ logger = logging.getLogger(__name__)
 
 ACCESO_NO_AUTORIZADO = Resultado.error("ACCESO_NO_AUTORIZADO", "Acceso no autorizado")
 
-
-def _pesos(valor: Optional[Decimal]) -> str:
-    """3000000 -> 3.000.000"""
-    return f"{int(valor or 0):,}".replace(",", ".")
-
-
-def _fecha(dia: date) -> str:
-    return dia.strftime("%d/%m/%Y")
 
 
 class ServicioContrato:

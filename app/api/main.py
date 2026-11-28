@@ -3,21 +3,20 @@
 Mientras no exista el inicio de sesión (sprint futuro), el rol del usuario se
 envía en el encabezado X-Rol para poder probar el control de acceso.
 """
+import logging
 from datetime import date
 from decimal import Decimal
-import logging
-from dataclasses import dataclass
 from pathlib import Path
-from typing import Annotated, Optional
+from typing import Optional
 
-from fastapi import APIRouter, Depends, FastAPI, File, Form, Header, Request, UploadFile
+from fastapi import APIRouter, FastAPI, File, Form, Request, UploadFile
 from fastapi.responses import HTMLResponse, JSONResponse, Response
 from pydantic import BaseModel
 
-from app.api.contenedor import Contenedor, construir_contenedor
+from app.api.comun import Sesion, responder
+from app.api.contenedor import construir_contenedor
 from app.configuracion import Configuracion
-from app.dominio.entidades import (Colaborador, Contrato, EstadoColaborador, FormaPago, Rol,
-                                   Usuario)
+from app.dominio.entidades import Colaborador, Contrato, EstadoColaborador, FormaPago
 from app.persistencia.repositorio_colaborador import ErrorPersistencia
 from app.servicios.servicio_documentos import Archivo, validar_documentos
 
@@ -25,36 +24,6 @@ logger = logging.getLogger(__name__)
 rutas = APIRouter()
 WEB = Path(__file__).resolve().parent.parent / "web"
 FORMULARIO = WEB / "registro.html"
-
-CODIGOS_HTTP = {
-    "COLABORADOR_REGISTRADO": 201,
-    "ACCESO_NO_AUTORIZADO": 403,
-    "CAMPOS_FALTANTES": 422,
-    "DATOS_INVALIDOS": 422,
-    "COLABORADOR_EXISTENTE": 409,
-    "ERROR_GUARDADO": 500,
-    "COLABORADOR_ACTUALIZADO": 200,
-    "VINCULACION_AGREGADA": 201,
-    "COLABORADOR_NO_ENCONTRADO": 404,
-    "COLABORADOR_INACTIVO": 409,
-    "VINCULACION_DUPLICADA": 409,
-    "COLABORADOR_ENCONTRADO": 200,
-    "ESTADO_ACTUALIZADO": 200,
-    "ESTADO_SIN_CAMBIO": 409,
-    "DOCUMENTO_CARGADO": 201,
-    "DOCUMENTOS_CONSULTADOS": 200,
-    "FORMATO_NO_PERMITIDO": 415,
-    "CONTRATO_GENERADO": 201,
-    "VINCULACION_NO_HABILITADA": 409,
-    "DOCUMENTOS_FALTANTES": 422,
-    "CONTRATO_EXISTENTE": 409,
-    "SIN_PLANTILLA": 409,
-    "ERROR_PDF": 500,
-    "HISTORIAL_CONSULTADO": 200,
-    "CONTRATO_ENCONTRADO": 200,
-    "CONTRATO_NO_ENCONTRADO": 404,
-}
-
 
 class SolicitudEdicion(BaseModel):
     """Datos personales o bancarios que se quieren cambiar."""
@@ -97,34 +66,6 @@ class SolicitudRegistro(BaseModel):
     valor_mensual: Optional[Decimal] = None
     valor_total: Optional[Decimal] = None
     numero_meses: Optional[int] = None
-
-
-def _usuario(x_rol: str) -> Usuario:
-    """Usuario simulado a partir del encabezado X-Rol (mientras no hay login).
-
-    Si el encabezado no llega o no es un rol conocido, el usuario queda sin rol.
-    Antes cualquier valor se tomaba como DIRECCION (hallazgo de caja negra, CDP-43).
-    """
-    try:
-        rol = Rol(x_rol)
-    except ValueError:
-        rol = None
-    return Usuario(id_usuario=0, nombre="usuario de prueba", rol=rol)
-
-
-@dataclass
-class Peticion:
-    """Lo que necesita cada endpoint: los servicios de la aplicación y quién hace la petición."""
-    servicios: Contenedor
-    usuario: Usuario
-
-
-def _peticion(request: Request, x_rol: str = Header(default="")) -> Peticion:
-    """Toma los servicios de la aplicación que atiende la petición y el rol del encabezado."""
-    return Peticion(request.app.state.contenedor, _usuario(x_rol))
-
-
-Sesion = Annotated[Peticion, Depends(_peticion)]
 
 
 def _ficha(colaborador: Colaborador) -> dict:
@@ -171,8 +112,7 @@ def _contrato(contrato: Contrato) -> dict:
 
 
 def _respuesta(resultado) -> JSONResponse:
-    cuerpo = {"codigo": resultado.codigo, "mensaje": resultado.mensaje,
-              "detalle": resultado.detalle}
+    cuerpo = {}
     datos = resultado.datos
     if isinstance(datos, Colaborador):
         cuerpo["id_colaborador"] = datos.id_colaborador
@@ -184,7 +124,7 @@ def _respuesta(resultado) -> JSONResponse:
         cuerpo["contrato"] = _contrato(datos)
     if resultado.codigo == "HISTORIAL_CONSULTADO":
         cuerpo["contratos"] = [_contrato(c) for c in datos]
-    return JSONResponse(status_code=CODIGOS_HTTP[resultado.codigo], content=cuerpo)
+    return responder(resultado, **cuerpo)
 
 
 @rutas.get("/", response_class=HTMLResponse)
