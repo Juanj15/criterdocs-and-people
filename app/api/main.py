@@ -5,6 +5,7 @@ envía en el encabezado X-Rol para poder probar el control de acceso.
 """
 from datetime import date
 from decimal import Decimal
+import logging
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Annotated, Optional
@@ -17,8 +18,10 @@ from app.api.contenedor import Contenedor, construir_contenedor
 from app.configuracion import Configuracion
 from app.dominio.entidades import (Colaborador, Contrato, EstadoColaborador, FormaPago, Rol,
                                    Usuario)
+from app.persistencia.repositorio_colaborador import ErrorPersistencia
 from app.servicios.servicio_documentos import Archivo, validar_documentos
 
+logger = logging.getLogger(__name__)
 rutas = APIRouter()
 WEB = Path(__file__).resolve().parent.parent / "web"
 FORMULARIO = WEB / "registro.html"
@@ -301,6 +304,18 @@ def descargar_contrato(id_contrato: int, sesion: Sesion):
         "Content-Disposition": f'attachment; filename="{contrato.nombre_archivo}"'})
 
 
+def _error_de_persistencia(request: Request, error: ErrorPersistencia) -> JSONResponse:
+    """Falla de la base de datos que ningún servicio atrapó: 500 con un mensaje entendible.
+
+    Los servicios de HU-01 y HU-02 leen, y a veces guardan, fuera de un try. Para no
+    cambiar sus grafos de la RTF3, esos errores se convierten aquí.
+    """
+    logger.error("Error de persistencia en %s %s: %s", request.method, request.url.path, error)
+    return JSONResponse(status_code=500, content={
+        "codigo": "ERROR_PERSISTENCIA",
+        "mensaje": "No fue posible completar la operación, intente de nuevo", "detalle": []})
+
+
 def crear_app(configuracion: Optional[Configuracion] = None) -> FastAPI:
     """Crea la aplicación con sus propios repositorios y servicios.
 
@@ -312,6 +327,7 @@ def crear_app(configuracion: Optional[Configuracion] = None) -> FastAPI:
     aplicacion.state.contenedor = construir_contenedor(
         configuracion or Configuracion.desde_entorno())
     aplicacion.include_router(rutas)
+    aplicacion.add_exception_handler(ErrorPersistencia, _error_de_persistencia)
     return aplicacion
 
 

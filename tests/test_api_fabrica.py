@@ -1,13 +1,15 @@
 """Fábrica de la aplicación: escoge memoria o PostgreSQL al arrancar (BD-02, CDP-59)."""
-import pytest
 from fastapi.testclient import TestClient
 
 from app.api.contenedor import construir_contenedor
 from app.api.main import app, crear_app
-from app.configuracion import Configuracion, ConfiguracionInvalida
+from app.configuracion import Configuracion
 from app.persistencia.repositorio_colaborador import RepositorioColaboradorMemoria
 from app.persistencia.repositorio_contrato import RepositorioContratoMemoria
 from app.persistencia.repositorio_plantilla import RepositorioPlantillaMemoria
+from app.persistencia.sql.repositorio_colaborador import RepositorioColaboradorSQL
+from app.persistencia.sql.repositorio_contrato import RepositorioContratoSQL
+from app.persistencia.sql.repositorio_plantilla import RepositorioPlantillaSQL
 
 ADMIN = {"X-Rol": "ADMINISTRATIVO"}
 SOFIA = {
@@ -44,8 +46,17 @@ def test_cada_aplicacion_tiene_sus_propios_datos():
     assert segunda.get(f"/colaboradores/{id_colaborador}", headers=ADMIN).status_code == 404
 
 
-def test_con_cdp_bd_url_avisa_que_faltan_los_repositorios_de_postgresql():
+def test_con_cdp_bd_url_el_contenedor_usa_los_repositorios_de_postgresql():
+    """No hace falta Docker: la conexión solo se abre cuando se hace la primera consulta."""
     configuracion = Configuracion(bd_url="postgresql+psycopg://cdp:clave@localhost:5433/cdp")
 
-    with pytest.raises(ConfiguracionInvalida, match="CDP-61"):
-        crear_app(configuracion)
+    repositorios = construir_contenedor(configuracion).repositorios
+
+    assert isinstance(repositorios.colaboradores, RepositorioColaboradorSQL)
+    assert isinstance(repositorios.contratos, RepositorioContratoSQL)
+    assert isinstance(repositorios.plantillas, RepositorioPlantillaSQL)
+    assert repositorios.motor.url.database == "cdp"
+
+
+def test_en_memoria_no_hay_motor_de_base_de_datos():
+    assert construir_contenedor(Configuracion()).repositorios.motor is None

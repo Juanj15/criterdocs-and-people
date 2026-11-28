@@ -1,0 +1,54 @@
+"""Repositorio de contratos en PostgreSQL, con la interfaz de RepositorioContratoMemoria."""
+from typing import List, Optional
+
+from sqlalchemy import select
+from sqlalchemy.orm import sessionmaker
+
+from app.dominio.entidades import Contrato, FormaPago
+from app.persistencia.sql.conexion import transaccion
+from app.persistencia.sql.modelos import ContratoORM
+
+CAMPOS = ("id_colaborador", "id_vinculacion", "numero", "proyecto", "pdf", "fecha_generacion")
+
+
+def contrato_a_entidad(fila: ContratoORM) -> Contrato:
+    """Convierte la fila de `contrato` en la entidad del dominio."""
+    return Contrato(forma_pago=FormaPago(fila.forma_pago), id_contrato=fila.id_contrato,
+                    **{campo: getattr(fila, campo) for campo in CAMPOS})
+
+
+class RepositorioContratoSQL:
+    """Guarda los contratos generados y arma el historial de cada colaborador."""
+
+    def __init__(self, sesiones: sessionmaker) -> None:
+        self._sesiones = sesiones
+
+    def guardar(self, contrato: Contrato) -> Contrato:
+        """Guarda un contrato nuevo y le asigna su id."""
+        with transaccion(self._sesiones) as sesion:
+            fila = ContratoORM(forma_pago=contrato.forma_pago.value,
+                               **{campo: getattr(contrato, campo) for campo in CAMPOS})
+            sesion.add(fila)
+            sesion.flush()
+            return contrato_a_entidad(fila)
+
+    def buscar_por_id(self, id_contrato: int) -> Optional[Contrato]:
+        """Devuelve el contrato o None."""
+        with transaccion(self._sesiones) as sesion:
+            fila = sesion.get(ContratoORM, id_contrato)
+            return contrato_a_entidad(fila) if fila else None
+
+    def buscar_por_vinculacion(self, id_vinculacion: int) -> Optional[Contrato]:
+        """Contrato de una vinculación, si ya se generó."""
+        with transaccion(self._sesiones) as sesion:
+            fila = sesion.scalar(
+                select(ContratoORM).where(ContratoORM.id_vinculacion == id_vinculacion))
+            return contrato_a_entidad(fila) if fila else None
+
+    def historial(self, id_colaborador: int) -> List[Contrato]:
+        """Contratos de un colaborador en el orden en que se generaron."""
+        with transaccion(self._sesiones) as sesion:
+            filas = sesion.scalars(
+                select(ContratoORM).where(ContratoORM.id_colaborador == id_colaborador)
+                .order_by(ContratoORM.id_contrato))
+            return [contrato_a_entidad(fila) for fila in filas]
