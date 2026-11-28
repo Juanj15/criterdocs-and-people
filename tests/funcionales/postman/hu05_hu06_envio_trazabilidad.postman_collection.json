@@ -1,0 +1,1214 @@
+{
+  "info": {
+    "name": "CriterDocs and People · HU-05 y HU-06 · Pruebas funcionales",
+    "description": "Casos CP-58, CP-60, CP-61, CP-62 y CP-63, por la API: envío de documentos por correo (HU-05, CDP-13) y registro de trazabilidad (HU-06, CDP-14). La RTF4 no los diseñó; siguen su numeración. Correr desde la raíz del repositorio para que encuentre los PDF de tests/funcionales/datos. Se puede correr varias veces sin reiniciar el servidor: las cédulas salen del reloj. Con la aplicación en memoria los correos quedan en una lista; con PostgreSQL llegan a Mailpit (http://localhost:8025). CP-59 (la dirección no ve el botón Reenviar) es de pantalla y se prueba con Playwright.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Preparación de datos",
+      "item": [
+        {
+          "name": "Preparación · Registrar a Laura Gómez",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set(\"cedulaLaura\", \"80\" + String(Date.now()).slice(-8));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"Código de negocio COLABORADOR_REGISTRADO\", () => pm.expect(pm.response.json().codigo).to.eql(\"COLABORADOR_REGISTRADO\"));",
+                  "pm.collectionVariables.set(\"idLaura\", pm.response.json().id_colaborador);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Rol",
+                "value": "ADMINISTRATIVO"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/colaboradores",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "colaboradores"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre_completo\": \"Laura Gómez\",\n  \"numero_documento\": \"{{cedulaLaura}}\",\n  \"correo\": \"laura.gomez@correo.com\",\n  \"banco\": \"Bancolombia\",\n  \"numero_cuenta\": \"12345678901\",\n  \"proyecto\": \"Conecta Futuro\",\n  \"cargo\": \"Docente\",\n  \"fecha_inicio\": \"2026-11-01\",\n  \"fecha_fin\": \"2027-04-30\",\n  \"forma_pago\": \"HONORARIO_MENSUAL\",\n  \"valor_mensual\": 3000000\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Preparación · Proyecto de Laura Gómez",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set(\"vincLaura\", pm.response.json().colaborador.vinculaciones[0].id_vinculacion);",
+                  "pm.test(\"Responde 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Rol",
+                "value": "ADMINISTRATIVO"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/colaboradores/{{idLaura}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "colaboradores",
+                "{{idLaura}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Preparación · Laura carga CEDULA",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"Código de negocio DOCUMENTO_CARGADO\", () => pm.expect(pm.response.json().codigo).to.eql(\"DOCUMENTO_CARGADO\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Rol",
+                "value": "ADMINISTRATIVO"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/colaboradores/{{idLaura}}/documentos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "colaboradores",
+                "{{idLaura}}",
+                "documentos"
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "tipo",
+                  "value": "CEDULA",
+                  "type": "text"
+                },
+                {
+                  "key": "archivo",
+                  "type": "file",
+                  "src": "tests/funcionales/datos/cedula.pdf"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Preparación · Laura carga CERTIFICACION_BANCARIA",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"Código de negocio DOCUMENTO_CARGADO\", () => pm.expect(pm.response.json().codigo).to.eql(\"DOCUMENTO_CARGADO\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Rol",
+                "value": "ADMINISTRATIVO"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/colaboradores/{{idLaura}}/documentos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "colaboradores",
+                "{{idLaura}}",
+                "documentos"
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "tipo",
+                  "value": "CERTIFICACION_BANCARIA",
+                  "type": "text"
+                },
+                {
+                  "key": "archivo",
+                  "type": "file",
+                  "src": "tests/funcionales/datos/certificacion_bancaria.pdf"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Preparación · Laura carga RUT",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"Código de negocio DOCUMENTO_CARGADO\", () => pm.expect(pm.response.json().codigo).to.eql(\"DOCUMENTO_CARGADO\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Rol",
+                "value": "ADMINISTRATIVO"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/colaboradores/{{idLaura}}/documentos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "colaboradores",
+                "{{idLaura}}",
+                "documentos"
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "tipo",
+                  "value": "RUT",
+                  "type": "text"
+                },
+                {
+                  "key": "archivo",
+                  "type": "file",
+                  "src": "tests/funcionales/datos/rut.pdf"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Preparación · Laura carga HOJA_DE_VIDA",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"Código de negocio DOCUMENTO_CARGADO\", () => pm.expect(pm.response.json().codigo).to.eql(\"DOCUMENTO_CARGADO\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Rol",
+                "value": "ADMINISTRATIVO"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/colaboradores/{{idLaura}}/documentos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "colaboradores",
+                "{{idLaura}}",
+                "documentos"
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "tipo",
+                  "value": "HOJA_DE_VIDA",
+                  "type": "text"
+                },
+                {
+                  "key": "archivo",
+                  "type": "file",
+                  "src": "tests/funcionales/datos/hoja_de_vida.pdf"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Preparación · Registrar a Pedro Ruiz",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set(\"cedulaPedro\", \"81\" + String(Date.now()).slice(-8));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"Código de negocio COLABORADOR_REGISTRADO\", () => pm.expect(pm.response.json().codigo).to.eql(\"COLABORADOR_REGISTRADO\"));",
+                  "pm.collectionVariables.set(\"idPedro\", pm.response.json().id_colaborador);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Rol",
+                "value": "ADMINISTRATIVO"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/colaboradores",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "colaboradores"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre_completo\": \"Pedro Ruiz\",\n  \"numero_documento\": \"{{cedulaPedro}}\",\n  \"correo\": \"pedro.ruiz\",\n  \"banco\": \"Bancolombia\",\n  \"numero_cuenta\": \"12345678901\",\n  \"proyecto\": \"Conecta Futuro\",\n  \"cargo\": \"Docente\",\n  \"fecha_inicio\": \"2026-11-01\",\n  \"fecha_fin\": \"2027-04-30\",\n  \"forma_pago\": \"HONORARIO_MENSUAL\",\n  \"valor_mensual\": 3000000\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Preparación · Proyecto de Pedro Ruiz",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set(\"vincPedro\", pm.response.json().colaborador.vinculaciones[0].id_vinculacion);",
+                  "pm.test(\"Responde 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Rol",
+                "value": "ADMINISTRATIVO"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/colaboradores/{{idPedro}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "colaboradores",
+                "{{idPedro}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Preparación · Pedro carga CEDULA",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"Código de negocio DOCUMENTO_CARGADO\", () => pm.expect(pm.response.json().codigo).to.eql(\"DOCUMENTO_CARGADO\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Rol",
+                "value": "ADMINISTRATIVO"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/colaboradores/{{idPedro}}/documentos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "colaboradores",
+                "{{idPedro}}",
+                "documentos"
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "tipo",
+                  "value": "CEDULA",
+                  "type": "text"
+                },
+                {
+                  "key": "archivo",
+                  "type": "file",
+                  "src": "tests/funcionales/datos/cedula.pdf"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Preparación · Pedro carga CERTIFICACION_BANCARIA",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"Código de negocio DOCUMENTO_CARGADO\", () => pm.expect(pm.response.json().codigo).to.eql(\"DOCUMENTO_CARGADO\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Rol",
+                "value": "ADMINISTRATIVO"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/colaboradores/{{idPedro}}/documentos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "colaboradores",
+                "{{idPedro}}",
+                "documentos"
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "tipo",
+                  "value": "CERTIFICACION_BANCARIA",
+                  "type": "text"
+                },
+                {
+                  "key": "archivo",
+                  "type": "file",
+                  "src": "tests/funcionales/datos/certificacion_bancaria.pdf"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Preparación · Pedro carga RUT",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"Código de negocio DOCUMENTO_CARGADO\", () => pm.expect(pm.response.json().codigo).to.eql(\"DOCUMENTO_CARGADO\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Rol",
+                "value": "ADMINISTRATIVO"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/colaboradores/{{idPedro}}/documentos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "colaboradores",
+                "{{idPedro}}",
+                "documentos"
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "tipo",
+                  "value": "RUT",
+                  "type": "text"
+                },
+                {
+                  "key": "archivo",
+                  "type": "file",
+                  "src": "tests/funcionales/datos/rut.pdf"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Preparación · Pedro carga HOJA_DE_VIDA",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"Código de negocio DOCUMENTO_CARGADO\", () => pm.expect(pm.response.json().codigo).to.eql(\"DOCUMENTO_CARGADO\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Rol",
+                "value": "ADMINISTRATIVO"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/colaboradores/{{idPedro}}/documentos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "colaboradores",
+                "{{idPedro}}",
+                "documentos"
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "tipo",
+                  "value": "HOJA_DE_VIDA",
+                  "type": "text"
+                },
+                {
+                  "key": "archivo",
+                  "type": "file",
+                  "src": "tests/funcionales/datos/hoja_de_vida.pdf"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "HU-05 · Envío automático y HU-06 · Historial documental",
+      "item": [
+        {
+          "name": "CP-58 · Generar el contrato de Laura (correo válido)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"Código de negocio CONTRATO_GENERADO\", () => pm.expect(pm.response.json().codigo).to.eql(\"CONTRATO_GENERADO\"));",
+                  "const cuerpo = pm.response.json();",
+                  "pm.test(\"El contrato se envió al correo registrado\", () => {",
+                  "  pm.expect(cuerpo.envio.estado).to.eql(\"ENVIADO\");",
+                  "  pm.expect(cuerpo.envio.mensaje).to.eql(\"Documento enviado a laura.gomez@correo.com\");",
+                  "});",
+                  "pm.collectionVariables.set(\"contratoLaura\", cuerpo.contrato.id_contrato);",
+                  "pm.collectionVariables.set(\"numeroLaura\", cuerpo.contrato.numero);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Rol",
+                "value": "ADMINISTRATIVO"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/colaboradores/{{idLaura}}/vinculaciones/{{vincLaura}}/contrato",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "colaboradores",
+                "{{idLaura}}",
+                "vinculaciones",
+                "{{vincLaura}}",
+                "contrato"
+              ]
+            }
+          }
+        },
+        {
+          "name": "CP-58 · Historial documental de Laura",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Código de negocio TRAZABILIDAD_CONSULTADA\", () => pm.expect(pm.response.json().codigo).to.eql(\"TRAZABILIDAD_CONSULTADA\"));",
+                  "const documento = pm.response.json().documentos[0];",
+                  "pm.test(\"Muestra el contrato con su número y su fecha\", () => {",
+                  "  pm.expect(documento.tipo).to.eql(\"CONTRATO\");",
+                  "  pm.expect(documento.numero).to.eql(pm.collectionVariables.get(\"numeroLaura\"));",
+                  "  pm.expect(documento.fecha_generacion).to.match(/^\\d{4}-\\d{2}-\\d{2}T/);",
+                  "});",
+                  "pm.test(\"Etiqueta ENVIADO\", () => pm.expect(documento.estado_envio).to.eql(\"ENVIADO\"));",
+                  "pm.test(\"Eventos en orden: generado y enviado\", () => pm.expect(documento.eventos.map((e) => e.evento)).to.eql([\"GENERADO\", \"ENVIADO\"]));",
+                  "pm.test(\"Queda quién lo disparó\", () => pm.expect(documento.eventos.map((e) => e.usuario)).to.eql([\"ADMINISTRATIVO\", \"ADMINISTRATIVO\"]));",
+                  "pm.collectionVariables.set(\"eventosLaura\", documento.eventos.length);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Rol",
+                "value": "DIRECCION"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/colaboradores/{{idLaura}}/trazabilidad",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "colaboradores",
+                "{{idLaura}}",
+                "trazabilidad"
+              ]
+            }
+          }
+        },
+        {
+          "name": "CP-60 · Generar el contrato de Pedro (correo sin arroba)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"Código de negocio CONTRATO_GENERADO\", () => pm.expect(pm.response.json().codigo).to.eql(\"CONTRATO_GENERADO\"));",
+                  "const cuerpo = pm.response.json();",
+                  "pm.test(\"El contrato se generó, pero el correo no se pudo enviar\", () => {",
+                  "  pm.expect(cuerpo.envio.estado).to.eql(\"ERROR\");",
+                  "  pm.expect(cuerpo.envio.mensaje).to.include(\"El correo 'pedro.ruiz' no tiene un formato válido\");",
+                  "});",
+                  "pm.collectionVariables.set(\"contratoPedro\", cuerpo.contrato.id_contrato);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Rol",
+                "value": "ADMINISTRATIVO"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/colaboradores/{{idPedro}}/vinculaciones/{{vincPedro}}/contrato",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "colaboradores",
+                "{{idPedro}}",
+                "vinculaciones",
+                "{{vincPedro}}",
+                "contrato"
+              ]
+            }
+          }
+        },
+        {
+          "name": "CP-60 · El contrato de Pedro no se deshizo",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Código de negocio HISTORIAL_CONSULTADO\", () => pm.expect(pm.response.json().codigo).to.eql(\"HISTORIAL_CONSULTADO\"));",
+                  "pm.test(\"Tiene su contrato\", () => pm.expect(pm.response.json().contratos.length).to.eql(1));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Rol",
+                "value": "ADMINISTRATIVO"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/colaboradores/{{idPedro}}/contratos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "colaboradores",
+                "{{idPedro}}",
+                "contratos"
+              ]
+            }
+          }
+        },
+        {
+          "name": "CP-60 · Historial documental de Pedro en ERROR",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Código de negocio TRAZABILIDAD_CONSULTADA\", () => pm.expect(pm.response.json().codigo).to.eql(\"TRAZABILIDAD_CONSULTADA\"));",
+                  "const documento = pm.response.json().documentos[0];",
+                  "pm.test(\"Etiqueta ERROR\", () => pm.expect(documento.estado_envio).to.eql(\"ERROR\"));",
+                  "pm.test(\"El evento guarda el motivo\", () => {",
+                  "  pm.expect(documento.eventos[1].evento).to.eql(\"ENVIO_FALLIDO\");",
+                  "  pm.expect(documento.eventos[1].detalle).to.eql(\"El correo 'pedro.ruiz' no tiene un formato válido\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Rol",
+                "value": "ADMINISTRATIVO"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/colaboradores/{{idPedro}}/trazabilidad",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "colaboradores",
+                "{{idPedro}}",
+                "trazabilidad"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "HU-05 · Reenvío manual",
+      "item": [
+        {
+          "name": "CP-61b · La dirección no puede reenviar",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"Código de negocio ACCESO_NO_AUTORIZADO\", () => pm.expect(pm.response.json().codigo).to.eql(\"ACCESO_NO_AUTORIZADO\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Rol",
+                "value": "DIRECCION"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/documentos/contrato/{{contratoPedro}}/reenvio",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "documentos",
+                "contrato",
+                "{{contratoPedro}}",
+                "reenvio"
+              ]
+            }
+          }
+        },
+        {
+          "name": "CP-61 · Corregir el correo de Pedro en la ficha",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Código de negocio COLABORADOR_ACTUALIZADO\", () => pm.expect(pm.response.json().codigo).to.eql(\"COLABORADOR_ACTUALIZADO\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "X-Rol",
+                "value": "ADMINISTRATIVO"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/colaboradores/{{idPedro}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "colaboradores",
+                "{{idPedro}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"correo\": \"pedro.ruiz@correo.com\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "CP-61 · Reenviar el contrato de Pedro",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Código de negocio DOCUMENTO_ENVIADO\", () => pm.expect(pm.response.json().codigo).to.eql(\"DOCUMENTO_ENVIADO\"));",
+                  "pm.test(\"Va al correo corregido\", () => pm.expect(pm.response.json().mensaje).to.eql(\"Documento enviado a pedro.ruiz@correo.com\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Rol",
+                "value": "ADMINISTRATIVO"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/documentos/contrato/{{contratoPedro}}/reenvio",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "documentos",
+                "contrato",
+                "{{contratoPedro}}",
+                "reenvio"
+              ]
+            }
+          }
+        },
+        {
+          "name": "CP-61 · El historial de Pedro pasa a ENVIADO",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Código de negocio TRAZABILIDAD_CONSULTADA\", () => pm.expect(pm.response.json().codigo).to.eql(\"TRAZABILIDAD_CONSULTADA\"));",
+                  "const documento = pm.response.json().documentos[0];",
+                  "pm.test(\"Etiqueta ENVIADO\", () => pm.expect(documento.estado_envio).to.eql(\"ENVIADO\"));",
+                  "pm.test(\"Se agregó un evento; los anteriores siguen ahí\", () => pm.expect(documento.eventos.map((e) => e.evento)).to.eql([\"GENERADO\", \"ENVIO_FALLIDO\", \"ENVIADO\"]));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Rol",
+                "value": "ADMINISTRATIVO"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/colaboradores/{{idPedro}}/trazabilidad",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "colaboradores",
+                "{{idPedro}}",
+                "trazabilidad"
+              ]
+            }
+          }
+        },
+        {
+          "name": "CP-62 · Reenviar un documento ya enviado",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"Código de negocio ENVIO_NO_REQUERIDO\", () => pm.expect(pm.response.json().codigo).to.eql(\"ENVIO_NO_REQUERIDO\"));",
+                  "pm.test(\"Mensaje esperado\", () => pm.expect(pm.response.json().mensaje).to.eql(\"El documento ya fue enviado\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Rol",
+                "value": "ADMINISTRATIVO"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/documentos/contrato/{{contratoLaura}}/reenvio",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "documentos",
+                "contrato",
+                "{{contratoLaura}}",
+                "reenvio"
+              ]
+            }
+          }
+        },
+        {
+          "name": "CP-62b · Reenviar un documento que no existe",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"Código de negocio DOCUMENTO_NO_ENCONTRADO\", () => pm.expect(pm.response.json().codigo).to.eql(\"DOCUMENTO_NO_ENCONTRADO\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Rol",
+                "value": "ADMINISTRATIVO"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/documentos/cuenta-cobro/999999999/reenvio",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "documentos",
+                "cuenta-cobro",
+                "999999999",
+                "reenvio"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "HU-06 · La trazabilidad solo se inserta",
+      "item": [
+        {
+          "name": "CP-63 · PUT sobre la trazabilidad",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"No existe el endpoint (405)\", () => pm.response.to.have.status(405));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "X-Rol",
+                "value": "ADMINISTRATIVO"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/colaboradores/{{idLaura}}/trazabilidad",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "colaboradores",
+                "{{idLaura}}",
+                "trazabilidad"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"evento\": \"ENVIADO\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "CP-63 · DELETE sobre la trazabilidad",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"No existe el endpoint (405)\", () => pm.response.to.have.status(405));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "X-Rol",
+                "value": "ADMINISTRATIVO"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/colaboradores/{{idLaura}}/trazabilidad",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "colaboradores",
+                "{{idLaura}}",
+                "trazabilidad"
+              ]
+            }
+          }
+        },
+        {
+          "name": "CP-63 · El historial de Laura no cambió",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Código de negocio TRAZABILIDAD_CONSULTADA\", () => pm.expect(pm.response.json().codigo).to.eql(\"TRAZABILIDAD_CONSULTADA\"));",
+                  "const documento = pm.response.json().documentos[0];",
+                  "pm.test(\"Los mismos eventos de antes\", () => pm.expect(documento.eventos.length).to.eql(Number(pm.collectionVariables.get(\"eventosLaura\"))));",
+                  "pm.test(\"Sigue en ENVIADO\", () => pm.expect(documento.estado_envio).to.eql(\"ENVIADO\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Rol",
+                "value": "ADMINISTRATIVO"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/colaboradores/{{idLaura}}/trazabilidad",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "colaboradores",
+                "{{idLaura}}",
+                "trazabilidad"
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:8000"
+    },
+    {
+      "key": "contratoLaura",
+      "value": ""
+    },
+    {
+      "key": "contratoPedro",
+      "value": ""
+    },
+    {
+      "key": "numeroLaura",
+      "value": ""
+    },
+    {
+      "key": "eventosLaura",
+      "value": ""
+    },
+    {
+      "key": "cedulaLaura",
+      "value": ""
+    },
+    {
+      "key": "idLaura",
+      "value": ""
+    },
+    {
+      "key": "vincLaura",
+      "value": ""
+    },
+    {
+      "key": "cedulaPedro",
+      "value": ""
+    },
+    {
+      "key": "idPedro",
+      "value": ""
+    },
+    {
+      "key": "vincPedro",
+      "value": ""
+    }
+  ]
+}

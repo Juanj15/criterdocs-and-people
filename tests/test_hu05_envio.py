@@ -269,13 +269,14 @@ def registrar_con_documentos(cliente, cedula, correo, nombre="Laura Gómez"):
              "forma_pago": "HONORARIO_MENSUAL", "valor_mensual": "3000000"}
     id_colaborador = cliente.post("/colaboradores", json=datos, headers=ADMIN).json()[
         "id_colaborador"]
+    soporte = {"archivo": ("soporte.pdf", PDF, "application/pdf")}
     for tipo in TIPOS:
         cliente.post(f"/colaboradores/{id_colaborador}/documentos", data={"tipo": tipo},
-                     files={"archivo": ("soporte.pdf", PDF, "application/pdf")}, headers=ADMIN)
-    ficha = cliente.get(f"/colaboradores/{id_colaborador}", headers=ADMIN).json()["colaborador"]
-    id_vinculacion = ficha["vinculaciones"][0]["id_vinculacion"]
-    return (f"/colaboradores/{id_colaborador}/vinculaciones/{id_vinculacion}/contrato",
-            id_colaborador)
+                     files=soporte, headers=ADMIN)
+    proyectos = cliente.get(f"/colaboradores/{id_colaborador}",
+                            headers=ADMIN).json()["colaborador"]["vinculaciones"]
+    return (f"/colaboradores/{id_colaborador}/vinculaciones/{proyectos[0]['id_vinculacion']}"
+            "/contrato", id_colaborador)
 
 
 def historial(cliente, id_colaborador):
