@@ -1,11 +1,11 @@
-"""Entidades del dominio usadas por la HU-01, la HU-02 y la HU-04.
+"""Entidades del dominio usadas por la HU-01, la HU-02, la HU-04 y la HU-06.
 
 Siguen el diagrama de clases de la RTF3: el colaborador guarda los datos
 personales y bancarios, y cada vinculación representa un proyecto con sus
 fechas, forma de pago y valores. Un colaborador puede tener varias vinculaciones.
 """
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 from enum import Enum
 from typing import Dict, List, Optional
@@ -164,3 +164,35 @@ class CuentaCobro:
     def nombre_archivo(self) -> str:
         """Nombre con el que se descarga el PDF."""
         return f"cuenta_cobro_{self.consecutivo:03d}_{self.periodo}.pdf"
+
+
+class TipoDocumentoGenerado(Enum):
+    """Documentos que genera el sistema y a los que se les lleva trazabilidad (HU-06)."""
+    CONTRATO = "CONTRATO"
+    CUENTA_COBRO = "CUENTA_COBRO"
+
+
+class EventoTrazabilidad(Enum):
+    """Lo que le pasó a un documento: se generó, se envió o falló su envío."""
+    GENERADO = "GENERADO"
+    ENVIADO = "ENVIADO"
+    ENVIO_FALLIDO = "ENVIO_FALLIDO"
+
+
+# Mientras no exista el inicio de sesión, el registro guarda el rol de quien disparó el
+# evento, o SISTEMA cuando lo hizo un proceso (el corte de cuentas de cobro).
+USUARIO_SISTEMA = "SISTEMA"
+
+
+@dataclass
+class RegistroTrazabilidad:
+    """Un evento de un documento generado. Solo se inserta: nunca se modifica ni se borra."""
+    id_colaborador: int
+    tipo_documento: TipoDocumentoGenerado
+    numero_documento: str
+    evento: EventoTrazabilidad
+    usuario: str
+    detalle: str = ""
+    fecha_hora: datetime = field(default_factory=datetime.now)
+    id_documento: Optional[int] = None
+    id_registro: Optional[int] = None

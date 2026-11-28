@@ -1,19 +1,29 @@
 """Repositorio de contratos (HU-02). En memoria, igual que el de colaboradores."""
 import copy
+from dataclasses import replace
 from typing import Dict, List, Optional
 
-from app.dominio.entidades import Contrato
+from app.dominio.entidades import Contrato, RegistroTrazabilidad
+from app.persistencia.repositorio_trazabilidad import RepositorioTrazabilidadMemoria
 
 
 class RepositorioContratoMemoria:
     """Guarda los contratos generados y arma el historial de cada colaborador."""
 
-    def __init__(self) -> None:
+    def __init__(self, trazabilidad: Optional[RepositorioTrazabilidadMemoria] = None) -> None:
         self._contratos: Dict[int, Contrato] = {}
         self._siguiente_id = 1
+        self._trazabilidad = trazabilidad or RepositorioTrazabilidadMemoria()
 
-    def guardar(self, contrato: Contrato) -> Contrato:
-        """Guarda un contrato nuevo y le asigna su id."""
+    def guardar(self, contrato: Contrato,
+                registro: Optional[RegistroTrazabilidad] = None) -> Contrato:
+        """Guarda un contrato nuevo y le asigna su id.
+
+        Si llega un registro de trazabilidad, se guardan los dos o ninguno (BD-06): el
+        registro va primero y, si falla, el contrato no alcanza a guardarse.
+        """
+        if registro is not None:
+            self._trazabilidad.registrar(replace(registro, id_documento=self._siguiente_id))
         guardado = copy.deepcopy(contrato)
         guardado.id_contrato = self._siguiente_id
         self._siguiente_id += 1

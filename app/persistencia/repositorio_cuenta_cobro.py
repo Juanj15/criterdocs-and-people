@@ -4,21 +4,29 @@ Cuida las dos reglas que en PostgreSQL son restricciones únicas: el consecutivo
 repite para un colaborador y hay una sola cuenta por vinculación y periodo.
 """
 import copy
+from dataclasses import replace
 from typing import Dict, List, Optional
 
-from app.dominio.entidades import CuentaCobro
+from app.dominio.entidades import CuentaCobro, RegistroTrazabilidad
 from app.persistencia.repositorio_colaborador import ErrorPersistencia
+from app.persistencia.repositorio_trazabilidad import RepositorioTrazabilidadMemoria
 
 
 class RepositorioCuentaCobroMemoria:
     """Guarda las cuentas de cobro generadas."""
 
-    def __init__(self) -> None:
+    def __init__(self, trazabilidad: Optional[RepositorioTrazabilidadMemoria] = None) -> None:
         self._cuentas: Dict[int, CuentaCobro] = {}
         self._siguiente_id = 1
+        self._trazabilidad = trazabilidad or RepositorioTrazabilidadMemoria()
 
-    def guardar(self, cuenta: CuentaCobro) -> CuentaCobro:
-        """Guarda una cuenta nueva y le asigna su id."""
+    def guardar(self, cuenta: CuentaCobro,
+                registro: Optional[RegistroTrazabilidad] = None) -> CuentaCobro:
+        """Guarda una cuenta nueva y le asigna su id.
+
+        Si llega un registro de trazabilidad, se guardan los dos o ninguno (BD-06): el
+        registro va primero y, si falla, la cuenta no alcanza a guardarse.
+        """
         for existente in self._cuentas.values():
             if (existente.id_colaborador, existente.consecutivo) == (
                     cuenta.id_colaborador, cuenta.consecutivo):
@@ -28,6 +36,8 @@ class RepositorioCuentaCobroMemoria:
                     cuenta.id_vinculacion, cuenta.periodo):
                 raise ErrorPersistencia(
                     f"La vinculación ya tiene una cuenta del periodo {cuenta.periodo}")
+        if registro is not None:
+            self._trazabilidad.registrar(replace(registro, id_documento=self._siguiente_id))
         guardada = copy.deepcopy(cuenta)
         guardada.id_cuenta = self._siguiente_id
         self._siguiente_id += 1

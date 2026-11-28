@@ -5,9 +5,10 @@ from sqlalchemy import select
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.sql.functions import max as maximo
 
-from app.dominio.entidades import CuentaCobro, EstadoCuenta
+from app.dominio.entidades import CuentaCobro, EstadoCuenta, RegistroTrazabilidad
 from app.persistencia.sql.conexion import transaccion
 from app.persistencia.sql.modelos import CuentaCobroORM
+from app.persistencia.sql.repositorio_trazabilidad import registro_a_fila
 
 CAMPOS = ("id_colaborador", "id_vinculacion", "consecutivo", "periodo", "proyecto", "dias",
           "valor", "pdf", "fecha_generacion")
@@ -25,13 +26,21 @@ class RepositorioCuentaCobroSQL:
     def __init__(self, sesiones: sessionmaker) -> None:
         self._sesiones = sesiones
 
-    def guardar(self, cuenta: CuentaCobro) -> CuentaCobro:
-        """Guarda una cuenta nueva y le asigna su id."""
+    def guardar(self, cuenta: CuentaCobro,
+                registro: Optional[RegistroTrazabilidad] = None) -> CuentaCobro:
+        """Guarda una cuenta nueva y le asigna su id.
+
+        Si llega un registro de trazabilidad, va en la misma transacción: se guardan los
+        dos o ninguno (BD-06).
+        """
         with transaccion(self._sesiones) as sesion:
             fila = CuentaCobroORM(estado=cuenta.estado.value,
                                   **{campo: getattr(cuenta, campo) for campo in CAMPOS})
             sesion.add(fila)
             sesion.flush()
+            if registro is not None:
+                sesion.add(registro_a_fila(registro, fila.id_cuenta))
+                sesion.flush()
             return cuenta_a_entidad(fila)
 
     def buscar_por_id(self, id_cuenta: int) -> Optional[CuentaCobro]:
