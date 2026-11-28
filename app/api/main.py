@@ -319,13 +319,14 @@ def _error_de_persistencia(request: Request, error: ErrorPersistencia) -> JSONRe
 def crear_app(configuracion: Optional[Configuracion] = None) -> FastAPI:
     """Crea la aplicación con sus propios repositorios y servicios.
 
-    Sin argumentos lee la configuración del entorno: si CDP_BD_URL no está definida,
-    todo queda en memoria. Las pruebas crean aplicaciones aparte con la configuración
-    que necesitan, sin compartir datos entre ellas.
+    Sin argumentos usa la configuración de arranque (archivo .env y variables de
+    entorno): si CDP_BD_URL no está definida, todo queda en memoria. Las pruebas crean
+    aplicaciones aparte con la configuración que necesitan, sin leer el .env y sin
+    compartir datos entre ellas.
     """
     aplicacion = FastAPI(title="CriterDocs and People", version="0.1.0")
     aplicacion.state.contenedor = construir_contenedor(
-        configuracion or Configuracion.desde_entorno())
+        configuracion or Configuracion.del_arranque())
     aplicacion.include_router(rutas)
     aplicacion.add_exception_handler(ErrorPersistencia, _error_de_persistencia)
     return aplicacion
