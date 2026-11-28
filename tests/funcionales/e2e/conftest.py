@@ -5,7 +5,9 @@ import time
 import pytest
 import uvicorn
 
+from app.api.contenedor import construir_contenedor
 from app.api.main import app
+from app.configuracion import Configuracion
 
 PUERTO = 8765
 
@@ -44,3 +46,13 @@ def perfil_del_usuario(request):
 def cedula_nueva():
     """Cédula distinta en cada prueba, porque el repositorio en memoria se comparte."""
     return "30" + str(time.time_ns())[-8:]
+
+@pytest.fixture
+def repositorios_limpios():
+    """Reinicia los datos de la aplicación (que corre en este mismo proceso).
+
+    El corte de un periodo se gasta una sola vez, así que cada prueba de la HU-04
+    empieza sin colaboradores ni cuentas y no depende del orden de las demás.
+    """
+    app.state.contenedor = construir_contenedor(Configuracion())
+    return app.state.contenedor.repositorios
