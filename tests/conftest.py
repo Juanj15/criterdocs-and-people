@@ -16,8 +16,10 @@ from app.servicios.servicio_colaborador import ServicioColaborador
 # requirements-dev.txt.
 collect_ignore_glob = [] if importlib.util.find_spec("playwright") else ["funcionales/e2e/*"]
 
-# Las pruebas unitarias corren siempre en memoria, aunque la terminal tenga la base configurada.
-os.environ.pop("CDP_BD_URL", None)
+# Las pruebas unitarias corren siempre en memoria, aunque la terminal o el archivo .env
+# tengan la base configurada: una variable ya definida (aunque esté vacía) no la pisa el
+# .env, y una CDP_BD_URL vacía cuenta como no definida.
+os.environ["CDP_BD_URL"] = ""
 
 
 @pytest.fixture

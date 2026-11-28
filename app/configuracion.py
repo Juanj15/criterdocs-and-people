@@ -5,7 +5,12 @@ como en los primeros sprints. Así `pytest` y Playwright corren sin Docker.
 """
 import os
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Mapping, Optional
+
+from dotenv import load_dotenv
+
+ARCHIVO_ENV = Path(__file__).resolve().parent.parent / ".env"
 
 
 class ConfiguracionInvalida(Exception):
@@ -24,6 +29,17 @@ class Configuracion:
     def usa_base_de_datos(self) -> bool:
         """True si hay que usar PostgreSQL; False si se trabaja en memoria."""
         return self.bd_url is not None
+
+    @classmethod
+    def del_arranque(cls, archivo_env: Path = ARCHIVO_ENV) -> "Configuracion":
+        """Configuración con la que arranca la aplicación.
+
+        Carga el archivo .env, si existe, sin pisar las variables que ya estén definidas
+        en la terminal, y después lee el entorno. Así `uvicorn app.api.main:app` usa la
+        misma configuración que Alembic sin necesidad de --env-file.
+        """
+        load_dotenv(archivo_env, override=False)
+        return cls.desde_entorno()
 
     @classmethod
     def desde_entorno(cls, entorno: Optional[Mapping[str, str]] = None) -> "Configuracion":

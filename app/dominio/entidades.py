@@ -1,4 +1,4 @@
-"""Entidades del dominio usadas por la HU-01 y la HU-02.
+"""Entidades del dominio usadas por la HU-01, la HU-02 y la HU-04.
 
 Siguen el diagrama de clases de la RTF3: el colaborador guarda los datos
 personales y bancarios, y cada vinculación representa un proyecto con sus
@@ -27,6 +27,18 @@ class FormaPago(Enum):
     """Forma de pago pactada en cada proyecto."""
     HONORARIO_MENSUAL = "HONORARIO_MENSUAL"
     VALOR_TOTAL_DIVIDIDO = "VALOR_TOTAL_DIVIDIDO"
+
+
+class EstadoCuenta(Enum):
+    """Estados de una cuenta de cobro (diagrama de estados de la RTF4).
+
+    En este alcance toda cuenta queda en GENERADA; la aprobación, la devolución y el
+    pago son trabajo futuro.
+    """
+    GENERADA = "GENERADA"
+    DEVUELTA = "DEVUELTA"
+    APROBADA = "APROBADA"
+    PAGADA = "PAGADA"
 
 
 class TipoDocumento(Enum):
@@ -127,3 +139,28 @@ class Contrato:
     def nombre_archivo(self) -> str:
         """Nombre con el que se descarga el PDF."""
         return f"contrato_{self.numero}.pdf"
+
+
+@dataclass
+class CuentaCobro:
+    """Cuenta de cobro de una vinculación en un periodo (HU-04).
+
+    El consecutivo es propio de cada colaborador: una persona con dos proyectos
+    recibe dos cuentas seguidas.
+    """
+    id_colaborador: int
+    id_vinculacion: int
+    consecutivo: int
+    periodo: str
+    proyecto: str
+    dias: int
+    valor: Decimal
+    pdf: bytes
+    fecha_generacion: date
+    estado: EstadoCuenta = EstadoCuenta.GENERADA
+    id_cuenta: Optional[int] = None
+
+    @property
+    def nombre_archivo(self) -> str:
+        """Nombre con el que se descarga el PDF."""
+        return f"cuenta_cobro_{self.consecutivo:03d}_{self.periodo}.pdf"
