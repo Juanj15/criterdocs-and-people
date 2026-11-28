@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CriterDocs and People · Cuentas de cobro</title>
+  <link rel="stylesheet" href="/comun.css">
+  <style>
+    #corte { font-weight: 600; color: var(--azul); }
+    td.numero { text-align: right; white-space: nowrap; }
+  </style>
+</head>
+<body data-perfil="">
+<header></header>
+<main>
+  <p class="sin-perfil nota">Seleccione su perfil en la parte superior para continuar.</p>
+  <section class="requiere-perfil">
+    <h2>Corte de cuentas de cobro</h2>
+    <div class="fila">
+      <label>Mes del corte
+        <input id="periodo" type="month" aria-label="Mes del corte">
+      </label>
+      <span id="corte"></span>
+      <button id="generar" class="solo-auxiliar">Generar cuentas del corte</button>
+    </div>
+  </section>
+  <div id="mensaje"></div>
+
+  <section class="requiere-perfil">
+    <h2>Cuentas del corte</h2>
+    <table>
+      <thead><tr><th>Colaborador</th><th>Proyecto</th><th>Cuenta n.°</th><th>Días</th><th>Valor</th><th>Estado</th><th>PDF</th></tr></thead>
+      <tbody id="cuentas"></tbody>
+    </table>
+  </section>
+</main>
+<script src="/comun.js"></script>
+<script>
+  // Las reglas del corte están en el servidor (ServicioCuentaCobro); esta página solo
+  // muestra lo que responde la API. Dirección consulta; el auxiliar además genera.
+  const selector = document.getElementById("periodo");
+  let errores = [];   // filas con error del último corte generado en esta pantalla
+
+  iniciarEncabezado("HU-04 · Cuentas de cobro", cargar);
+
+  function pesos(valor) { return String(valor).replace(/\B(?=(\d{3})+(?!\d))/g, "."); }
+
+  function mostrarCorte() {
+    const [anio, mes] = selector.value.split("-");
+    document.getElementById("corte").textContent = selector.value ? `Corte: 25/${mes}/${anio}` : "";
+  }
+
+  function mostrarTabla(cuentas) {
+    const filas = cuentas.map((c) => `
+      <tr data-cuenta="${esc(c.id_cuenta)}"><td>${esc(c.colaborador)}</td><td>${esc(c.proyecto)}</td>
+      <td class="numero">${esc(c.consecutivo)}</td><td class="numero">${esc(c.dias)}</td>
+      <td class="numero">${esc(pesos(c.valor))}</td>
+      <td><span class="estado ${esc(c.estado)}">${esc(c.estado)}</span></td>
+      <td><button class="secundario" data-descargar="${esc(c.id_cuenta)}" data-archivo="${esc(c.nombre_archivo)}">Descargar PDF</button></td></tr>`);
+    const conError = errores.map((e) => `
+      <tr class="con-error"><td>${esc(e.colaborador)}</td><td>${esc(e.proyecto)}</td>
+      <td colspan="5">${esc(e.motivo)}</td></tr>`);
+    document.getElementById("cuentas").innerHTML = filas.concat(conError).join("")
+      || '<tr><td colspan="7">No hay cuentas de cobro en este periodo.</td></tr>';
+  }
+
+  // Trae las cuentas del mes escogido. Devuelve true si la consulta salió bien.
+  async function cargar() {
+    mostrarCorte();
+    if (!perfil() || !selector.value) { mostrarTabla([]); return false; }
+    const r = await api(`/cuentas-cobro?periodo=${encodeURIComponent(selector.value)}`);
+    mostrarTabla(r.ok ? r.cuerpo.cuentas : []);
+    if (!r.ok) avisar(false, textoError(r.cuerpo));
+    return r.ok;
+  }
+
+  selector.addEventListener("change", async () => {
+    errores = [];
+    limpiarAviso();
+    await cargar();
+  });
+
+  document.getElementById("generar").addEventListener("click", async () => {
+    const r = await api("/cuentas-cobro/cortes", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ periodo: selector.value }),
+    });
+    errores = r.ok ? r.cuerpo.errores : [];
+    await cargar();
+    // Verde si todo salió bien; rojo si el corte no se generó o si alguna cuenta falló.
+    avisar(r.ok && errores.length === 0, r.ok ? r.cuerpo.mensaje : textoError(r.cuerpo));
+  });
+
+  document.getElementById("cuentas").addEventListener("click", async (evento) => {
+    const boton = evento.target.closest("button[data-descargar]");
+    if (!boton) return;
+    const respuesta = await fetch(`/cuentas-cobro/${boton.dataset.descargar}/pdf`, { headers: { "X-Rol": perfil() } });
+    const enlace = document.createElement("a");
+    enlace.href = URL.createObjectURL(await respuesta.blob());
+    enlace.download = boton.dataset.archivo;
+    enlace.click();
+  });
+
+  // Al abrir, el mes actual.
+  const hoy = new Date();
+  selector.value = `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, "0")}`;
+  cargar();
+</script>
+</body>
+</html>

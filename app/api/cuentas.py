@@ -1,9 +1,10 @@
 """Endpoints de la HU-04: cuentas de cobro (CDP-35)."""
 import re
+from pathlib import Path
 from typing import Optional
 
 from fastapi import APIRouter
-from fastapi.responses import JSONResponse, Response
+from fastapi.responses import HTMLResponse, JSONResponse, Response
 from pydantic import BaseModel
 
 from app.api.comun import Sesion, responder
@@ -14,6 +15,7 @@ from app.servicios.formato import fecha
 from app.servicios.servicio_cuenta_cobro import ResumenCorte
 
 rutas = APIRouter()
+WEB = Path(__file__).resolve().parent.parent / "web"
 
 
 class SolicitudCorte(BaseModel):
@@ -55,6 +57,12 @@ def _corte(resultado: Resultado, periodo: str) -> JSONResponse:
         cuentas=_cuentas(resumen),
         errores=[{"colaborador": e.colaborador, "proyecto": e.proyecto, "motivo": e.motivo}
                  for e in resumen.errores])
+
+
+@rutas.get("/cuentas", response_class=HTMLResponse)
+def pantalla_cuentas():
+    """Pantalla de cuentas de cobro: corte del mes y tabla de cuentas (CDP-63)."""
+    return (WEB / "cuentas.html").read_text(encoding="utf-8")
 
 
 @rutas.post("/cuentas-cobro/cortes")

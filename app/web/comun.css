@@ -31,6 +31,9 @@ th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--bord
 .estado { display: inline-block; padding: 2px 10px; border-radius: 12px; font-size: 13px; font-weight: 600; }
 .estado.ACTIVO { background: #e8f5ec; color: var(--ok); }
 .estado.INACTIVO { background: #fff4e0; color: var(--pend); }
+.estado.GENERADA { background: #e7eefa; color: var(--azul); }
+/* Fila de una cuenta que no se pudo generar en el corte (HU-04). */
+tr.con-error td { color: var(--error); background: #fdecea; }
 .nota { color: var(--pend); font-size: 14px; }
 #mensaje { margin: 0 0 16px; padding: 12px 14px; border-radius: 6px; display: none; font-size: 14px; }
 #mensaje.ok { display: block; background: #e8f5ec; color: var(--ok); }

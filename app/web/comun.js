@@ -12,7 +12,7 @@ const ETIQUETAS = {
   banco: "Banco", numero_cuenta: "Número de cuenta", proyecto: "Proyecto", cargo: "Cargo",
   fecha_inicio: "Fecha de inicio", fecha_fin: "Fecha de fin", forma_pago: "Forma de pago",
   valor_mensual: "Valor mensual", valor_total: "Valor total", numero_meses: "Número de meses",
-  estado: "Estado", tipo: "Tipo de documento", archivo: "Archivo",
+  estado: "Estado", tipo: "Tipo de documento", archivo: "Archivo", periodo: "Periodo",
 };
 
 function perfil() {
@@ -68,6 +68,7 @@ function iniciarEncabezado(subtitulo, alCambiarPerfil) {
         <a href="/" class="solo-auxiliar">Registrar colaborador</a>
         <a href="/ficha">Ficha del colaborador</a>
         <a href="/contratos">Documentos y contratos</a>
+        <a href="/cuentas">Cuentas de cobro</a>
       </nav>
     </div>
     <label class="perfil">Perfil
