@@ -190,7 +190,7 @@ def test_rnf08_los_datos_se_leen_con_un_repositorio_nuevo(repo_colaboradores):
 
 def test_bd07_sin_conexion_lanza_error_de_persistencia():
     sin_base = RepositorioColaboradorSQL(crear_sesiones(crear_motor(
-        "postgresql+psycopg://cdp:cdp_local@127.0.0.1:1/cdp")))
+        "postgresql+psycopg://cdp:cdp_local@127.0.0.1:1/cdp?connect_timeout=2")))
 
     with pytest.raises(ErrorPersistencia):
         sin_base.buscar_por_id(1)

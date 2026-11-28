@@ -115,7 +115,7 @@ def test_los_datos_siguen_ahi_al_reiniciar_la_aplicacion(cliente_bd):
 
 def test_con_la_base_caida_la_api_responde_un_500_controlado():
     sin_base = TestClient(crear_app(Configuracion(
-        bd_url="postgresql+psycopg://cdp:cdp_local@127.0.0.1:1/cdp")))
+        bd_url="postgresql+psycopg://cdp:cdp_local@127.0.0.1:1/cdp?connect_timeout=2")))
 
     respuesta = sin_base.get("/colaboradores/1", headers=ADMIN)
 
