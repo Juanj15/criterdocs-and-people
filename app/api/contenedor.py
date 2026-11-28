@@ -4,12 +4,18 @@ Es el único sitio que sabe si los datos van a memoria o a PostgreSQL: los
 servicios reciben sus repositorios por el constructor y no notan la diferencia.
 """
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Optional
 
-from app.configuracion import Configuracion, ConfiguracionInvalida
+from sqlalchemy import Engine
+
+from app.configuracion import Configuracion
 from app.persistencia.repositorio_colaborador import RepositorioColaboradorMemoria
 from app.persistencia.repositorio_contrato import RepositorioContratoMemoria
 from app.persistencia.repositorio_plantilla import RepositorioPlantillaMemoria
+from app.persistencia.sql.conexion import crear_motor, crear_sesiones
+from app.persistencia.sql.repositorio_colaborador import RepositorioColaboradorSQL
+from app.persistencia.sql.repositorio_contrato import RepositorioContratoSQL
+from app.persistencia.sql.repositorio_plantilla import RepositorioPlantillaSQL
 from app.servicios.servicio_colaborador import ServicioColaborador
 from app.servicios.servicio_contrato import ServicioContrato
 from app.servicios.servicio_documentos import ServicioDocumentos
@@ -21,6 +27,7 @@ class Repositorios:
     colaboradores: Any
     contratos: Any
     plantillas: Any
+    motor: Optional[Engine] = None   # conexión a PostgreSQL; None cuando todo va en memoria
 
 
 @dataclass
@@ -35,9 +42,12 @@ class Contenedor:
 def _repositorios(configuracion: Configuracion) -> Repositorios:
     """Escoge dónde se guardan los datos."""
     if configuracion.usa_base_de_datos:
-        raise ConfiguracionInvalida(
-            "CDP_BD_URL está definida, pero los repositorios de PostgreSQL llegan con CDP-61. "
-            "Quite la variable para trabajar en memoria.")
+        motor = crear_motor(configuracion.bd_url)
+        sesiones = crear_sesiones(motor)
+        return Repositorios(colaboradores=RepositorioColaboradorSQL(sesiones),
+                            contratos=RepositorioContratoSQL(sesiones),
+                            plantillas=RepositorioPlantillaSQL(sesiones),
+                            motor=motor)
     return Repositorios(colaboradores=RepositorioColaboradorMemoria(),
                         contratos=RepositorioContratoMemoria(),
                         plantillas=RepositorioPlantillaMemoria())

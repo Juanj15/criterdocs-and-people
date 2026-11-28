@@ -8,7 +8,7 @@ from sqlalchemy import text
 from app.dominio.entidades import (Colaborador, DocumentoSoporte, EstadoColaborador, FormaPago,
                                    TipoDocumento, Vinculacion)
 from app.persistencia.repositorio_colaborador import ErrorPersistencia
-from app.persistencia.sql.conexion import crear_sesiones
+from app.persistencia.sql.conexion import crear_motor, crear_sesiones
 from app.persistencia.sql.repositorio_colaborador import RepositorioColaboradorSQL
 from tests.integracion.conftest import URL_PRUEBAS
 
@@ -183,14 +183,14 @@ def test_rnf08_los_datos_se_leen_con_un_repositorio_nuevo(repo_colaboradores):
     """Lo guardado sobrevive a reiniciar la aplicación: otra conexión lo encuentra."""
     guardado = repo_colaboradores.guardar(laura())
 
-    otro_repositorio = RepositorioColaboradorSQL(crear_sesiones(URL_PRUEBAS))
+    otro_repositorio = RepositorioColaboradorSQL(crear_sesiones(crear_motor(URL_PRUEBAS)))
 
     assert otro_repositorio.buscar_por_id(guardado.id_colaborador) == guardado
 
 
 def test_bd07_sin_conexion_lanza_error_de_persistencia():
-    sin_base = RepositorioColaboradorSQL(
-        crear_sesiones("postgresql+psycopg://cdp:cdp_local@localhost:1/cdp"))
+    sin_base = RepositorioColaboradorSQL(crear_sesiones(crear_motor(
+        "postgresql+psycopg://cdp:cdp_local@127.0.0.1:1/cdp")))
 
     with pytest.raises(ErrorPersistencia):
         sin_base.buscar_por_id(1)

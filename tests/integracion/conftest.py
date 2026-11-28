@@ -15,7 +15,7 @@ from sqlalchemy.exc import OperationalError
 
 from app.api.main import crear_app
 from app.configuracion import Configuracion
-from app.persistencia.sql.conexion import crear_sesiones
+from app.persistencia.sql.conexion import crear_motor, crear_sesiones
 from app.persistencia.sql.repositorio_colaborador import RepositorioColaboradorSQL
 from app.persistencia.sql.repositorio_contrato import RepositorioContratoSQL
 from app.persistencia.sql.repositorio_plantilla import RepositorioPlantillaSQL
@@ -65,9 +65,9 @@ def base_limpia(motor):
 @pytest.fixture
 def sesiones(motor):
     """Fábrica de sesiones sobre la base de pruebas (con el esquema ya migrado)."""
-    fabrica = crear_sesiones(motor.url.render_as_string(hide_password=False))
-    yield fabrica
-    fabrica.kw["bind"].dispose()
+    motor_del_repositorio = crear_motor(motor.url.render_as_string(hide_password=False))
+    yield crear_sesiones(motor_del_repositorio)
+    motor_del_repositorio.dispose()
 
 
 @pytest.fixture
