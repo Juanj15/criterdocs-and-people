@@ -3,6 +3,7 @@ from datetime import date
 from decimal import Decimal
 
 import importlib.util
+import os
 
 import pytest
 
@@ -14,6 +15,9 @@ from app.servicios.servicio_colaborador import ServicioColaborador
 # instalado, pytest ni siquiera las importa; así el `pytest` normal funciona solo con
 # requirements-dev.txt.
 collect_ignore_glob = [] if importlib.util.find_spec("playwright") else ["funcionales/e2e/*"]
+
+# Las pruebas unitarias corren siempre en memoria, aunque la terminal tenga la base configurada.
+os.environ.pop("CDP_BD_URL", None)
 
 
 @pytest.fixture

@@ -5,6 +5,9 @@ __pycache__/
 *.pyc
 .pytest_cache/
 
+# Configuración local (los secretos no se suben; el ejemplo es .env.example)
+.env
+
 # Reportes generados
 .coverage
 htmlcov/

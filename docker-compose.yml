@@ -1,0 +1,37 @@
+# Servicios de apoyo para desarrollo y pruebas de integración (BD-01).
+#   docker compose up -d
+# PostgreSQL queda en el puerto 5433 del computador, para no chocar con una instalación
+# local en el 5432. Mailpit recibe los correos (SMTP 1025) y los muestra en
+# http://localhost:8025.
+#
+# El usuario y la clave son solo para el entorno local; se pueden cambiar con las
+# variables CDP_BD_USUARIO y CDP_BD_CLAVE del archivo .env.
+services:
+  postgres:
+    image: postgres:16.16-alpine
+    container_name: cdp_postgres
+    environment:
+      POSTGRES_USER: ${CDP_BD_USUARIO:-cdp}
+      POSTGRES_PASSWORD: ${CDP_BD_CLAVE:-cdp_local}
+      POSTGRES_DB: cdp
+    ports:
+      - "5433:5432"
+    volumes:
+      - cdp_datos:/var/lib/postgresql/data
+      # Solo corre la primera vez que se crea el volumen: crea la base cdp_pruebas.
+      - ./docker/postgres/01_crear_base_pruebas.sql:/docker-entrypoint-initdb.d/01_crear_base_pruebas.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d cdp"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  mailpit:
+    image: axllent/mailpit:v1.34.0
+    container_name: cdp_mailpit
+    ports:
+      - "1025:1025"
+      - "8025:8025"
+
+volumes:
+  cdp_datos:

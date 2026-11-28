@@ -5,28 +5,21 @@ envía en el encabezado X-Rol para poder probar el control de acceso.
 """
 from datetime import date
 from decimal import Decimal
+from dataclasses import dataclass
 from pathlib import Path
-from typing import Optional
+from typing import Annotated, Optional
 
-from fastapi import FastAPI, File, Form, Header, UploadFile
+from fastapi import APIRouter, Depends, FastAPI, File, Form, Header, Request, UploadFile
 from fastapi.responses import HTMLResponse, JSONResponse, Response
 from pydantic import BaseModel
 
+from app.api.contenedor import Contenedor, construir_contenedor
+from app.configuracion import Configuracion
 from app.dominio.entidades import (Colaborador, Contrato, EstadoColaborador, FormaPago, Rol,
                                    Usuario)
-from app.persistencia.repositorio_colaborador import RepositorioColaboradorMemoria
-from app.persistencia.repositorio_contrato import RepositorioContratoMemoria
-from app.persistencia.repositorio_plantilla import RepositorioPlantillaMemoria
-from app.servicios.servicio_colaborador import ServicioColaborador
-from app.servicios.servicio_contrato import ServicioContrato
-from app.servicios.servicio_documentos import Archivo, ServicioDocumentos, validar_documentos
+from app.servicios.servicio_documentos import Archivo, validar_documentos
 
-app = FastAPI(title="CriterDocs and People", version="0.1.0")
-repositorio = RepositorioColaboradorMemoria()
-servicio = ServicioColaborador(repositorio)
-servicio_documentos = ServicioDocumentos(repositorio)
-servicio_contrato = ServicioContrato(repositorio, RepositorioContratoMemoria(),
-                                     RepositorioPlantillaMemoria())
+rutas = APIRouter()
 WEB = Path(__file__).resolve().parent.parent / "web"
 FORMULARIO = WEB / "registro.html"
 
@@ -116,6 +109,21 @@ def _usuario(x_rol: str) -> Usuario:
     return Usuario(id_usuario=0, nombre="usuario de prueba", rol=rol)
 
 
+@dataclass
+class Peticion:
+    """Lo que necesita cada endpoint: los servicios de la aplicación y quién hace la petición."""
+    servicios: Contenedor
+    usuario: Usuario
+
+
+def _peticion(request: Request, x_rol: str = Header(default="")) -> Peticion:
+    """Toma los servicios de la aplicación que atiende la petición y el rol del encabezado."""
+    return Peticion(request.app.state.contenedor, _usuario(x_rol))
+
+
+Sesion = Annotated[Peticion, Depends(_peticion)]
+
+
 def _ficha(colaborador: Colaborador) -> dict:
     """Datos que se muestran al consultar; la cuenta bancaria va enmascarada."""
     cuenta = colaborador.numero_cuenta
@@ -176,83 +184,82 @@ def _respuesta(resultado) -> JSONResponse:
     return JSONResponse(status_code=CODIGOS_HTTP[resultado.codigo], content=cuerpo)
 
 
-@app.get("/", response_class=HTMLResponse)
+@rutas.get("/", response_class=HTMLResponse)
 def formulario_registro():
     """Formulario web de registro de colaboradores (CDP-21)."""
     return FORMULARIO.read_text(encoding="utf-8")
 
 
-@app.get("/ficha", response_class=HTMLResponse)
+@rutas.get("/ficha", response_class=HTMLResponse)
 def pantalla_ficha():
     """Ficha del colaborador: consultar, editar, agregar proyecto y estado (CDP-46)."""
     return (WEB / "ficha.html").read_text(encoding="utf-8")
 
 
-@app.get("/comun.js")
+@rutas.get("/comun.js")
 def script_comun():
     """Funciones compartidas por las pantallas, incluido el selector de perfil (CDP-47)."""
     return Response((WEB / "comun.js").read_text(encoding="utf-8"),
                     media_type="text/javascript")
 
 
-@app.get("/comun.css")
+@rutas.get("/comun.css")
 def estilos_comunes():
     """Estilos comunes: los mismos colores de mensajes y errores en todo el sistema."""
     return Response((WEB / "comun.css").read_text(encoding="utf-8"), media_type="text/css")
 
 
-@app.post("/colaboradores")
-def registrar_colaborador(solicitud: SolicitudRegistro, x_rol: str = Header(default="")):
+@rutas.post("/colaboradores")
+def registrar_colaborador(solicitud: SolicitudRegistro, sesion: Sesion):
     """Registra un colaborador con su primera vinculación (HU-01)."""
-    return _respuesta(servicio.registrar(solicitud.model_dump(), _usuario(x_rol)))
+    return _respuesta(sesion.servicios.colaboradores.registrar(solicitud.model_dump(),
+                                                               sesion.usuario))
 
 
-@app.patch("/colaboradores/{id_colaborador}")
-def editar_colaborador(id_colaborador: int, solicitud: SolicitudEdicion,
-                       x_rol: str = Header(default="")):
+@rutas.patch("/colaboradores/{id_colaborador}")
+def editar_colaborador(id_colaborador: int, solicitud: SolicitudEdicion, sesion: Sesion):
     """Edita los datos personales o bancarios de un colaborador (RF-03)."""
     cambios = solicitud.model_dump(exclude_unset=True)
-    return _respuesta(servicio.editar(id_colaborador, cambios, _usuario(x_rol)))
+    return _respuesta(sesion.servicios.colaboradores.editar(id_colaborador, cambios,
+                                                            sesion.usuario))
 
 
-@app.post("/colaboradores/{id_colaborador}/vinculaciones")
-def agregar_vinculacion(id_colaborador: int, solicitud: SolicitudVinculacion,
-                        x_rol: str = Header(default="")):
+@rutas.post("/colaboradores/{id_colaborador}/vinculaciones")
+def agregar_vinculacion(id_colaborador: int, solicitud: SolicitudVinculacion, sesion: Sesion):
     """Agrega un nuevo proyecto a un colaborador existente."""
-    return _respuesta(servicio.agregar_vinculacion(id_colaborador, solicitud.model_dump(),
-                                                   _usuario(x_rol)))
+    return _respuesta(sesion.servicios.colaboradores.agregar_vinculacion(
+        id_colaborador, solicitud.model_dump(), sesion.usuario))
 
 
-@app.get("/colaboradores/{id_colaborador}")
-def consultar_colaborador(id_colaborador: int, x_rol: str = Header(default="")):
+@rutas.get("/colaboradores/{id_colaborador}")
+def consultar_colaborador(id_colaborador: int, sesion: Sesion):
     """Consulta un colaborador con sus proyectos (CDP-43)."""
-    return _respuesta(servicio.consultar(id_colaborador, _usuario(x_rol)))
+    return _respuesta(sesion.servicios.colaboradores.consultar(id_colaborador, sesion.usuario))
 
 
-@app.patch("/colaboradores/{id_colaborador}/estado")
-def cambiar_estado(id_colaborador: int, solicitud: SolicitudEstado,
-                   x_rol: str = Header(default="")):
+@rutas.patch("/colaboradores/{id_colaborador}/estado")
+def cambiar_estado(id_colaborador: int, solicitud: SolicitudEstado, sesion: Sesion):
     """Activa o desactiva un colaborador (RF-04, CDP-43)."""
     if solicitud.estado is None:
         return JSONResponse(status_code=422, content={
             "codigo": "CAMPOS_FALTANTES", "mensaje": "Faltan campos obligatorios",
             "detalle": ["estado"]})
-    return _respuesta(servicio.cambiar_estado(id_colaborador, solicitud.estado,
-                                              _usuario(x_rol)))
+    return _respuesta(sesion.servicios.colaboradores.cambiar_estado(
+        id_colaborador, solicitud.estado, sesion.usuario))
 
 
 # ---------- HU-02: documentos de soporte y contratos ----------
 
-@app.get("/contratos", response_class=HTMLResponse)
+@rutas.get("/contratos", response_class=HTMLResponse)
 def pantalla_contratos():
     """Pantalla de documentos y contratos (CDP-27)."""
     return (WEB / "contratos.html").read_text(encoding="utf-8")
 
 
-@app.post("/colaboradores/{id_colaborador}/documentos")
-async def cargar_documento(id_colaborador: int, tipo: Optional[str] = Form(default=None),
-                           archivo: Optional[UploadFile] = File(default=None),
-                           x_rol: str = Header(default="")):
+@rutas.post("/colaboradores/{id_colaborador}/documentos")
+async def cargar_documento(id_colaborador: int, sesion: Sesion,
+                           tipo: Optional[str] = Form(default=None),
+                           archivo: Optional[UploadFile] = File(default=None)):
     """Carga un documento de soporte en PDF (CDP-25)."""
     faltantes = [nombre for nombre, valor in (("tipo", tipo), ("archivo", archivo)) if not valor]
     if faltantes:
@@ -260,35 +267,52 @@ async def cargar_documento(id_colaborador: int, tipo: Optional[str] = Form(defau
             "codigo": "CAMPOS_FALTANTES", "mensaje": "Faltan campos obligatorios",
             "detalle": faltantes})
     contenido = await archivo.read()
-    return _respuesta(servicio_documentos.cargar(
-        id_colaborador, tipo, Archivo(archivo.filename or "", contenido), _usuario(x_rol)))
+    return _respuesta(sesion.servicios.documentos.cargar(
+        id_colaborador, tipo, Archivo(archivo.filename or "", contenido), sesion.usuario))
 
 
-@app.get("/colaboradores/{id_colaborador}/documentos")
-def consultar_documentos(id_colaborador: int, x_rol: str = Header(default="")):
+@rutas.get("/colaboradores/{id_colaborador}/documentos")
+def consultar_documentos(id_colaborador: int, sesion: Sesion):
     """Documentos cargados y los que faltan (CDP-26)."""
-    return _respuesta(servicio_documentos.consultar(id_colaborador, _usuario(x_rol)))
+    return _respuesta(sesion.servicios.documentos.consultar(id_colaborador, sesion.usuario))
 
 
-@app.post("/colaboradores/{id_colaborador}/vinculaciones/{id_vinculacion}/contrato")
-def generar_contrato(id_colaborador: int, id_vinculacion: int, x_rol: str = Header(default="")):
+@rutas.post("/colaboradores/{id_colaborador}/vinculaciones/{id_vinculacion}/contrato")
+def generar_contrato(id_colaborador: int, id_vinculacion: int, sesion: Sesion):
     """Genera el contrato en PDF de una vinculación (CDP-27)."""
-    return _respuesta(servicio_contrato.generar_contrato(id_colaborador, id_vinculacion,
-                                                         _usuario(x_rol)))
+    return _respuesta(sesion.servicios.contratos.generar_contrato(id_colaborador, id_vinculacion,
+                                                                  sesion.usuario))
 
 
-@app.get("/colaboradores/{id_colaborador}/contratos")
-def historial_contratos(id_colaborador: int, x_rol: str = Header(default="")):
+@rutas.get("/colaboradores/{id_colaborador}/contratos")
+def historial_contratos(id_colaborador: int, sesion: Sesion):
     """Historial de contratos del colaborador (CDP-28)."""
-    return _respuesta(servicio_contrato.historial(id_colaborador, _usuario(x_rol)))
+    return _respuesta(sesion.servicios.contratos.historial(id_colaborador, sesion.usuario))
 
 
-@app.get("/contratos/{id_contrato}/pdf")
-def descargar_contrato(id_contrato: int, x_rol: str = Header(default="")):
+@rutas.get("/contratos/{id_contrato}/pdf")
+def descargar_contrato(id_contrato: int, sesion: Sesion):
     """Descarga el PDF de un contrato."""
-    resultado = servicio_contrato.descargar(id_contrato, _usuario(x_rol))
+    resultado = sesion.servicios.contratos.descargar(id_contrato, sesion.usuario)
     if not resultado.exito:
         return _respuesta(resultado)
     contrato = resultado.datos
     return Response(content=contrato.pdf, media_type="application/pdf", headers={
         "Content-Disposition": f'attachment; filename="{contrato.nombre_archivo}"'})
+
+
+def crear_app(configuracion: Optional[Configuracion] = None) -> FastAPI:
+    """Crea la aplicación con sus propios repositorios y servicios.
+
+    Sin argumentos lee la configuración del entorno: si CDP_BD_URL no está definida,
+    todo queda en memoria. Las pruebas crean aplicaciones aparte con la configuración
+    que necesitan, sin compartir datos entre ellas.
+    """
+    aplicacion = FastAPI(title="CriterDocs and People", version="0.1.0")
+    aplicacion.state.contenedor = construir_contenedor(
+        configuracion or Configuracion.desde_entorno())
+    aplicacion.include_router(rutas)
+    return aplicacion
+
+
+app = crear_app()
