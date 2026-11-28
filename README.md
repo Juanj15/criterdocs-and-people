@@ -261,7 +261,7 @@ Cuando la API empezó a enviar cada documento (HU-05), dos pruebas de la HU-06 q
 
 | Pendiente | Detalle |
 |---|---|
-| Integración continua | GitHub Actions que corra Pylint, las unitarias, Newman y Playwright en cada Pull Request, según la propuesta de la RTF9 (`docs/diagramas/rtf9/`). Hoy las suites se corren a mano antes de cada PR |
+| Integración continua completa | Ya hay un primer paso: `.github/workflows/calidad.yml` corre Pylint y las pruebas unitarias en cada Pull Request, sin Docker. Falta agregar la integración (PostgreSQL y Mailpit), Newman y Playwright, según la propuesta de la RTF9 (`docs/diagramas/rtf9/`). Esas suites se siguen corriendo a mano antes de cada PR |
 | SonarCloud | Complejidad, duplicados y *code smells* en el pipeline, como se planeó en la RTF3 |
 | Pruebas de mutación en la noche | Parte de la misma propuesta de la RTF9 |
 
