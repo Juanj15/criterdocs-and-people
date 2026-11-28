@@ -12,7 +12,9 @@ from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Dict, List
 
-from app.dominio.entidades import Colaborador, CuentaCobro, FormaPago, Rol, Usuario, Vinculacion
+from app.dominio.entidades import (USUARIO_SISTEMA, Colaborador, CuentaCobro,
+                                   EventoTrazabilidad, FormaPago, RegistroTrazabilidad, Rol,
+                                   TipoDocumentoGenerado, Usuario, Vinculacion)
 from app.dominio.periodo import fecha_de_corte, limites_del_mes
 from app.dominio.resultado import Resultado
 from app.persistencia.repositorio_colaborador import ErrorPersistencia
@@ -110,6 +112,14 @@ def parrafos_de_la_cuenta(cuenta: CuentaCobro, colaborador: Colaborador,
     ]
 
 
+def registro_de_la_cuenta(cuenta: CuentaCobro) -> RegistroTrazabilidad:
+    """Evento GENERADO de la cuenta; el corte lo hace el sistema, no una persona (HU-06)."""
+    return RegistroTrazabilidad(
+        cuenta.id_colaborador, TipoDocumentoGenerado.CUENTA_COBRO, str(cuenta.consecutivo),
+        EventoTrazabilidad.GENERADO, USUARIO_SISTEMA,
+        f"Cuenta de cobro del periodo {cuenta.periodo} generada")
+
+
 def mensaje_del_corte(generadas: int, errores: int) -> str:
     """"1 cuenta generada", "3 cuentas generadas", "2 cuentas generadas y 1 con error"."""
     mensaje = "1 cuenta generada" if generadas == 1 else f"{generadas} cuentas generadas"
@@ -156,7 +166,7 @@ class ServicioCuentaCobro:
                     f"CUENTA DE COBRO N.° {consecutivo}",
                     parrafos_de_la_cuenta(cuenta, colaborador, vinculacion,
                                           contratos[vinculacion.id_vinculacion]))
-                cuenta = self._cuentas.guardar(cuenta)
+                cuenta = self._cuentas.guardar(cuenta, registro_de_la_cuenta(cuenta))
             except (ErrorGeneracionPDF, ErrorPersistencia) as error:            # nodo 10
                 logger.error("No se pudo generar la cuenta de %s en %s (%s): %s",
                              colaborador.nombre_completo, vinculacion.proyecto, periodo, error)

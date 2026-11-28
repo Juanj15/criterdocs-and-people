@@ -8,8 +8,9 @@ import logging
 from datetime import date
 from typing import Optional, Tuple
 
-from app.dominio.entidades import (Colaborador, Contrato, FormaPago, PlantillaContrato, Rol,
-                                   Usuario, Vinculacion)
+from app.dominio.entidades import (Colaborador, Contrato, EventoTrazabilidad, FormaPago,
+                                   PlantillaContrato, RegistroTrazabilidad, Rol,
+                                   TipoDocumentoGenerado, Usuario, Vinculacion)
 from app.dominio.resultado import Resultado
 from app.servicios.control_acceso import ControlAcceso
 from app.servicios.formato import fecha as _fecha
@@ -68,10 +69,13 @@ class ServicioContrato:
             return Resultado.error("ERROR_PDF",
                                    "No se pudo generar el contrato, intente de nuevo")  # C6
 
+        # El contrato y su registro de trazabilidad se guardan juntos: los dos o ninguno.
         contrato = self._contratos.guardar(Contrato(
             id_colaborador=id_colaborador, id_vinculacion=id_vinculacion, numero=numero,
             proyecto=vinculacion.proyecto, forma_pago=vinculacion.forma_pago, pdf=pdf,
-            fecha_generacion=date.today()))
+            fecha_generacion=date.today()), RegistroTrazabilidad(
+                id_colaborador, TipoDocumentoGenerado.CONTRATO, numero,
+                EventoTrazabilidad.GENERADO, usuario.rol.value, "Contrato generado"))
         return Resultado.ok("CONTRATO_GENERADO", "Contrato generado", contrato)  # C7
 
     def historial(self, id_colaborador: int, usuario: Usuario) -> Resultado:

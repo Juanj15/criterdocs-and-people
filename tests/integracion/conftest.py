@@ -35,6 +35,16 @@ def configuracion_alembic(url: str = URL_PRUEBAS) -> Config:
     return configuracion
 
 
+def _vaciar(motor) -> None:
+    """Vacía las tablas y deja vigentes las plantillas base."""
+    tablas = [tabla for tabla in inspect(motor).get_table_names() if tabla not in TABLAS_FIJAS]
+    with motor.begin() as conexion:
+        if tablas:
+            conexion.execute(text(
+                f"TRUNCATE TABLE {', '.join(tablas)} RESTART IDENTITY CASCADE"))
+        conexion.execute(text("UPDATE plantilla_contrato SET vigente = true"))
+
+
 @pytest.fixture(scope="session")
 def motor():
     """Conexión a `cdp_pruebas` con el esquema recién creado por las migraciones."""
@@ -48,28 +58,15 @@ def motor():
                     "Levante Docker con: docker compose up -d", pytrace=False)
     command.upgrade(configuracion_alembic(), "head")
     yield motor_pruebas
+    # Al terminar queda limpia, por si después se levanta la aplicación contra esta base
+    # (por ejemplo, para correr Newman con PostgreSQL).
+    _vaciar(motor_pruebas)
     motor_pruebas.dispose()
-
-
-def _vaciar(motor) -> None:
-    """Vacía las tablas y deja vigentes las plantillas base."""
-    tablas = [tabla for tabla in inspect(motor).get_table_names() if tabla not in TABLAS_FIJAS]
-    with motor.begin() as conexion:
-        if tablas:
-            conexion.execute(text(
-                f"TRUNCATE TABLE {', '.join(tablas)} RESTART IDENTITY CASCADE"))
-        conexion.execute(text("UPDATE plantilla_contrato SET vigente = true"))
 
 
 @pytest.fixture(autouse=True)
 def base_limpia(motor):
-    """Deja las tablas vacías antes y después de cada prueba, sin borrar las plantillas base.
-
-    Se limpia también al terminar para que `cdp_pruebas` quede lista si después se
-    levanta la aplicación contra ella (por ejemplo, para correr Newman con PostgreSQL).
-    """
-    _vaciar(motor)
-    yield
+    """Deja las tablas vacías antes de cada prueba, sin borrar las plantillas base."""
     _vaciar(motor)
 
 

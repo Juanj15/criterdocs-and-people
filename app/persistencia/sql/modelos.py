@@ -3,12 +3,12 @@
 Las tablas las crean las migraciones de Alembic (carpeta `migraciones/`); una prueba
 de integración revisa que estos modelos y las migraciones digan lo mismo.
 """
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 from typing import List, Optional
 
-from sqlalchemy import (CheckConstraint, Date, ForeignKey, Index, LargeBinary, MetaData, Numeric,
-                        String, Text, UniqueConstraint, text)
+from sqlalchemy import (CheckConstraint, Date, DateTime, ForeignKey, Index, LargeBinary,
+                        MetaData, Numeric, String, Text, UniqueConstraint, text)
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
@@ -136,3 +136,25 @@ class CuentaCobroORM(Base):
     estado: Mapped[str] = mapped_column(String(10))
     pdf: Mapped[bytes] = mapped_column(LargeBinary)
     fecha_generacion: Mapped[date] = mapped_column(Date)
+
+
+class RegistroTrazabilidadORM(Base):
+    """Tabla `registro_trazabilidad`: solo inserción; un trigger rechaza UPDATE y DELETE."""
+    __tablename__ = "registro_trazabilidad"
+    __table_args__ = (
+        CheckConstraint("tipo_documento IN ('CONTRATO', 'CUENTA_COBRO')", name="tipo_documento"),
+        CheckConstraint("evento IN ('GENERADO', 'ENVIADO', 'ENVIO_FALLIDO')", name="evento"),
+        Index("ix_registro_trazabilidad_tipo_documento_id_documento", "tipo_documento",
+              "id_documento"),
+    )
+
+    id_registro: Mapped[int] = mapped_column(primary_key=True)
+    id_colaborador: Mapped[int] = mapped_column(ForeignKey("colaborador.id_colaborador"),
+                                                index=True)
+    tipo_documento: Mapped[str] = mapped_column(String(15))
+    id_documento: Mapped[int]
+    numero_documento: Mapped[str] = mapped_column(Text)
+    evento: Mapped[str] = mapped_column(String(15))
+    detalle: Mapped[str] = mapped_column(Text)
+    fecha_hora: Mapped[datetime] = mapped_column(DateTime)
+    usuario: Mapped[str] = mapped_column(String(20))
