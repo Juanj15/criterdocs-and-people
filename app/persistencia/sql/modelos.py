@@ -113,3 +113,26 @@ class ContratoORM(Base):
     forma_pago: Mapped[str] = mapped_column(String(30))
     pdf: Mapped[bytes] = mapped_column(LargeBinary)
     fecha_generacion: Mapped[date] = mapped_column(Date)
+
+
+class CuentaCobroORM(Base):
+    """Tabla `cuenta_cobro`: una cuenta por vinculación y periodo, numerada por colaborador."""
+    __tablename__ = "cuenta_cobro"
+    __table_args__ = (
+        UniqueConstraint("id_colaborador", "consecutivo"),
+        UniqueConstraint("id_vinculacion", "periodo"),
+        CheckConstraint("estado IN ('GENERADA', 'DEVUELTA', 'APROBADA', 'PAGADA')",
+                        name="estado"),
+    )
+
+    id_cuenta: Mapped[int] = mapped_column(primary_key=True)
+    id_colaborador: Mapped[int] = mapped_column(ForeignKey("colaborador.id_colaborador"))
+    id_vinculacion: Mapped[int] = mapped_column(ForeignKey("vinculacion.id_vinculacion"))
+    consecutivo: Mapped[int]
+    periodo: Mapped[str] = mapped_column(String(7), index=True)
+    proyecto: Mapped[str] = mapped_column(Text)
+    dias: Mapped[int]
+    valor: Mapped[Decimal] = mapped_column(Numeric(14, 2))
+    estado: Mapped[str] = mapped_column(String(10))
+    pdf: Mapped[bytes] = mapped_column(LargeBinary)
+    fecha_generacion: Mapped[date] = mapped_column(Date)

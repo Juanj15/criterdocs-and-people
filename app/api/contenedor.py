@@ -11,13 +11,16 @@ from sqlalchemy import Engine
 from app.configuracion import Configuracion
 from app.persistencia.repositorio_colaborador import RepositorioColaboradorMemoria
 from app.persistencia.repositorio_contrato import RepositorioContratoMemoria
+from app.persistencia.repositorio_cuenta_cobro import RepositorioCuentaCobroMemoria
 from app.persistencia.repositorio_plantilla import RepositorioPlantillaMemoria
 from app.persistencia.sql.conexion import crear_motor, crear_sesiones
 from app.persistencia.sql.repositorio_colaborador import RepositorioColaboradorSQL
 from app.persistencia.sql.repositorio_contrato import RepositorioContratoSQL
+from app.persistencia.sql.repositorio_cuenta_cobro import RepositorioCuentaCobroSQL
 from app.persistencia.sql.repositorio_plantilla import RepositorioPlantillaSQL
 from app.servicios.servicio_colaborador import ServicioColaborador
 from app.servicios.servicio_contrato import ServicioContrato
+from app.servicios.servicio_cuenta_cobro import ServicioCuentaCobro
 from app.servicios.servicio_documentos import ServicioDocumentos
 
 
@@ -27,6 +30,7 @@ class Repositorios:
     colaboradores: Any
     contratos: Any
     plantillas: Any
+    cuentas: Any
     motor: Optional[Engine] = None   # conexión a PostgreSQL; None cuando todo va en memoria
 
 
@@ -37,6 +41,7 @@ class Contenedor:
     colaboradores: ServicioColaborador
     documentos: ServicioDocumentos
     contratos: ServicioContrato
+    cuentas: ServicioCuentaCobro
 
 
 def _repositorios(configuracion: Configuracion) -> Repositorios:
@@ -47,10 +52,12 @@ def _repositorios(configuracion: Configuracion) -> Repositorios:
         return Repositorios(colaboradores=RepositorioColaboradorSQL(sesiones),
                             contratos=RepositorioContratoSQL(sesiones),
                             plantillas=RepositorioPlantillaSQL(sesiones),
+                            cuentas=RepositorioCuentaCobroSQL(sesiones),
                             motor=motor)
     return Repositorios(colaboradores=RepositorioColaboradorMemoria(),
                         contratos=RepositorioContratoMemoria(),
-                        plantillas=RepositorioPlantillaMemoria())
+                        plantillas=RepositorioPlantillaMemoria(),
+                        cuentas=RepositorioCuentaCobroMemoria())
 
 
 def construir_contenedor(configuracion: Configuracion) -> Contenedor:
@@ -62,4 +69,6 @@ def construir_contenedor(configuracion: Configuracion) -> Contenedor:
         documentos=ServicioDocumentos(repositorios.colaboradores),
         contratos=ServicioContrato(repositorios.colaboradores, repositorios.contratos,
                                    repositorios.plantillas),
+        cuentas=ServicioCuentaCobro(repositorios.colaboradores, repositorios.contratos,
+                                    repositorios.cuentas),
     )

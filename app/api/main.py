@@ -13,6 +13,7 @@ from fastapi import APIRouter, FastAPI, File, Form, Request, UploadFile
 from fastapi.responses import HTMLResponse, JSONResponse, Response
 from pydantic import BaseModel
 
+from app.api import cuentas
 from app.api.comun import Sesion, responder
 from app.api.contenedor import construir_contenedor
 from app.configuracion import Configuracion
@@ -268,6 +269,7 @@ def crear_app(configuracion: Optional[Configuracion] = None) -> FastAPI:
     aplicacion.state.contenedor = construir_contenedor(
         configuracion or Configuracion.del_arranque())
     aplicacion.include_router(rutas)
+    aplicacion.include_router(cuentas.rutas)
     aplicacion.add_exception_handler(ErrorPersistencia, _error_de_persistencia)
     return aplicacion
 
