@@ -1,5 +1,5 @@
 """Repositorio de contratos en PostgreSQL, con la interfaz de RepositorioContratoMemoria."""
-from typing import List, Optional
+from typing import Dict, List, Optional
 
 from sqlalchemy import select
 from sqlalchemy.orm import sessionmaker
@@ -52,3 +52,12 @@ class RepositorioContratoSQL:
                 select(ContratoORM).where(ContratoORM.id_colaborador == id_colaborador)
                 .order_by(ContratoORM.id_contrato))
             return [contrato_a_entidad(fila) for fila in filas]
+
+    def numeros_por_vinculacion(self) -> Dict[int, str]:
+        """Número de contrato de cada vinculación que ya tiene contrato (para el corte).
+
+        Una sola consulta, sin traer los PDF.
+        """
+        with transaccion(self._sesiones) as sesion:
+            filas = sesion.execute(select(ContratoORM.id_vinculacion, ContratoORM.numero))
+            return dict(filas.all())

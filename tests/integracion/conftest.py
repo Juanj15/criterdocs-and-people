@@ -63,11 +63,17 @@ def base_limpia(motor):
 
 
 @pytest.fixture
-def sesiones(motor):
-    """Fábrica de sesiones sobre la base de pruebas (con el esquema ya migrado)."""
-    motor_del_repositorio = crear_motor(motor.url.render_as_string(hide_password=False))
-    yield crear_sesiones(motor_del_repositorio)
-    motor_del_repositorio.dispose()
+def motor_del_repositorio(motor):
+    """Conexión propia de los repositorios de la prueba (con el esquema ya migrado)."""
+    propio = crear_motor(motor.url.render_as_string(hide_password=False))
+    yield propio
+    propio.dispose()
+
+
+@pytest.fixture
+def sesiones(motor_del_repositorio):
+    """Fábrica de sesiones sobre la base de pruebas."""
+    return crear_sesiones(motor_del_repositorio)
 
 
 @pytest.fixture

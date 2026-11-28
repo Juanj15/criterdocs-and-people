@@ -3,10 +3,10 @@
 Tiene la misma interfaz pública que RepositorioColaboradorMemoria (BD-04): el
 servicio no sabe cuál de los dos está usando.
 """
-from typing import Optional
+from typing import List, Optional, Tuple
 
 from sqlalchemy import select
-from sqlalchemy.orm import sessionmaker
+from sqlalchemy.orm import selectinload, sessionmaker
 from sqlalchemy.sql.functions import count
 
 from app.dominio.entidades import (Colaborador, DocumentoSoporte, EstadoColaborador, FormaPago,
@@ -27,15 +27,19 @@ def vinculacion_a_entidad(fila: VinculacionORM) -> Vinculacion:
                        **{campo: getattr(fila, campo) for campo in CAMPOS_VINCULACION})
 
 
-def colaborador_a_entidad(fila: ColaboradorORM) -> Colaborador:
-    """Convierte la fila de `colaborador`, con sus proyectos y documentos, en la entidad."""
+def colaborador_a_entidad(fila: ColaboradorORM, con_documentos: bool = True) -> Colaborador:
+    """Convierte la fila de `colaborador`, con sus proyectos y documentos, en la entidad.
+
+    Sin documentos no se consulta la tabla `documento_soporte` (ni se traen los PDF).
+    """
+    documentos = fila.documentos if con_documentos else []
     return Colaborador(
         estado=EstadoColaborador(fila.estado),
         id_colaborador=fila.id_colaborador,
         vinculaciones=[vinculacion_a_entidad(v) for v in fila.vinculaciones],
         documentos={TipoDocumento(d.tipo): DocumentoSoporte(
             TipoDocumento(d.tipo), d.nombre_archivo, d.contenido, d.fecha_carga)
-                    for d in fila.documentos},
+                    for d in documentos},
         **{campo: getattr(fila, campo) for campo in CAMPOS_COLABORADOR})
 
 
@@ -84,6 +88,22 @@ class RepositorioColaboradorSQL:
         """Cantidad de colaboradores guardados (útil en pruebas)."""
         with transaccion(self._sesiones) as sesion:
             return sesion.scalar(select(count()).select_from(ColaboradorORM))
+
+    def vinculaciones_con_colaborador(self) -> List[Tuple[Colaborador, Vinculacion]]:
+        """Cada vinculación con su colaborador, para el corte de cuentas de cobro (HU-04).
+
+        Son dos consultas fijas (colaboradores y vinculaciones), sin importar cuántos
+        haya, y no se traen los documentos de soporte (RNF-07).
+        """
+        consulta = (select(ColaboradorORM).options(selectinload(ColaboradorORM.vinculaciones))
+                    .order_by(ColaboradorORM.id_colaborador))
+        with transaccion(self._sesiones) as sesion:
+            pares = []
+            for fila in sesion.scalars(consulta):
+                colaborador = colaborador_a_entidad(fila, con_documentos=False)
+                pares.extend((colaborador, vinculacion)
+                             for vinculacion in colaborador.vinculaciones)
+            return pares
 
     @staticmethod
     def _copiar_vinculaciones(colaborador: Colaborador, fila: ColaboradorORM) -> None:

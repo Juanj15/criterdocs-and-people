@@ -36,3 +36,7 @@ class RepositorioContratoMemoria:
         """Contratos de un colaborador en el orden en que se generaron."""
         return [copy.deepcopy(c) for c in self._contratos.values()
                 if c.id_colaborador == id_colaborador]
+
+    def numeros_por_vinculacion(self) -> Dict[int, str]:
+        """Número de contrato de cada vinculación que ya tiene contrato (para el corte)."""
+        return {contrato.id_vinculacion: contrato.numero for contrato in self._contratos.values()}

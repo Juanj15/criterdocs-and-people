@@ -5,9 +5,9 @@ una base de datos sin tocar el servicio, porque el servicio solo conoce esta
 interfaz.
 """
 import copy
-from typing import Dict, Optional
+from typing import Dict, List, Optional, Tuple
 
-from app.dominio.entidades import Colaborador
+from app.dominio.entidades import Colaborador, Vinculacion
 
 
 class ErrorPersistencia(Exception):
@@ -49,3 +49,15 @@ class RepositorioColaboradorMemoria:
     def contar(self) -> int:
         """Cantidad de colaboradores guardados (útil en pruebas)."""
         return len(self._colaboradores)
+
+    def vinculaciones_con_colaborador(self) -> List[Tuple[Colaborador, Vinculacion]]:
+        """Cada vinculación con su colaborador, para el corte de cuentas de cobro (HU-04).
+
+        Los colaboradores van sin sus documentos de soporte: el corte no los necesita.
+        """
+        pares = []
+        for guardado in self._colaboradores.values():
+            colaborador = copy.deepcopy(guardado)
+            colaborador.documentos = {}
+            pares.extend((colaborador, vinculacion) for vinculacion in colaborador.vinculaciones)
+        return pares
