@@ -1,0 +1,31 @@
+# Integración continua básica (CDP-73): en cada Pull Request corre Pylint y las pruebas
+# unitarias con cobertura de ramas. No usa Docker: la aplicación trabaja en memoria.
+#
+# Es el primer paso de la propuesta de la RTF9. Quedan como trabajo futuro la integración
+# (PostgreSQL y Mailpit), Newman, Playwright y SonarCloud.
+name: Calidad
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  unitarias-y-pylint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Instalar dependencias
+        run: pip install -r requirements-dev.txt
+
+      - name: Pylint (debe quedar en 10/10)
+        run: pylint app --fail-under=10
+
+      - name: Pruebas unitarias con cobertura de ramas
+        run: pytest --cov --cov-report=term-missing
