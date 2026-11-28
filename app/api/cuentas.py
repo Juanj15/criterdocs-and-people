@@ -8,7 +8,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, Response
 from pydantic import BaseModel
 
 from app.api.comun import Sesion, responder
-from app.dominio.entidades import CuentaCobro
+from app.dominio.entidades import USUARIO_SISTEMA, CuentaCobro, TipoDocumentoGenerado
 from app.dominio.periodo import PATRON_PERIODO, fecha_de_corte
 from app.dominio.resultado import Resultado
 from app.servicios.formato import fecha
@@ -47,13 +47,13 @@ def _cuentas(resumen: ResumenCorte) -> list:
             for cuenta in resumen.generadas]
 
 
-def _corte(resultado: Resultado, periodo: str) -> JSONResponse:
+def _corte(resultado: Resultado, periodo: str, **adicional) -> JSONResponse:
     """Respuesta de un corte o de la consulta de un periodo."""
     if not resultado.exito:
         return responder(resultado)
     resumen = resultado.datos
     return responder(
-        resultado, periodo=periodo, corte=fecha(fecha_de_corte(periodo)),
+        resultado, periodo=periodo, corte=fecha(fecha_de_corte(periodo)), **adicional,
         cuentas=_cuentas(resumen),
         errores=[{"colaborador": e.colaborador, "proyecto": e.proyecto, "motivo": e.motivo}
                  for e in resumen.errores])
@@ -67,12 +67,22 @@ def pantalla_cuentas():
 
 @rutas.post("/cuentas-cobro/cortes")
 def generar_corte(solicitud: SolicitudCorte, sesion: Sesion):
-    """Genera las cuentas de cobro del periodo (botón del auxiliar)."""
+    """Genera las cuentas de cobro del periodo (botón del auxiliar) y las envía por correo.
+
+    El envío se dispara aquí, fuera de generar_cuentas_del_periodo(), para no cambiar su
+    grafo. El resumen cuenta los correos que no se pudieron enviar (EN-05).
+    """
     invalido = _periodo_invalido(solicitud.periodo)
     if invalido:
         return invalido
-    return _corte(sesion.servicios.cuentas.generar_corte(solicitud.periodo, sesion.usuario),
-                  solicitud.periodo)
+    resultado = sesion.servicios.cuentas.generar_corte(solicitud.periodo, sesion.usuario)
+    if not resultado.exito:
+        return responder(resultado)
+    resumen = sesion.servicios.envios.enviar_varios(
+        TipoDocumentoGenerado.CUENTA_COBRO,
+        [cuenta.id_cuenta for cuenta in resultado.datos.generadas], USUARIO_SISTEMA)
+    return _corte(resultado, solicitud.periodo,
+                  envios={"enviados": resumen.enviados, "fallidos": resumen.fallidos})
 
 
 @rutas.get("/cuentas-cobro")

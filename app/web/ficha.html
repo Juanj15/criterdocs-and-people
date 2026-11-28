@@ -48,7 +48,7 @@
     <section>
       <h2>Historial documental</h2>
       <table>
-        <thead><tr><th>Fecha</th><th>Tipo</th><th>Número</th><th>Envío</th></tr></thead>
+        <thead><tr><th>Fecha</th><th>Tipo</th><th>Número</th><th>Envío</th><th></th></tr></thead>
         <tbody id="historial_documental"></tbody>
       </table>
     </section>
@@ -136,6 +136,7 @@
 
   // Historial documental (HU-06): contratos y cuentas generados, con el estado de su envío.
   const TIPOS_DE_DOCUMENTO = { CONTRATO: "Contrato", CUENTA_COBRO: "Cuenta de cobro" };
+  const RUTAS_DE_DOCUMENTO = { CONTRATO: "contrato", CUENTA_COBRO: "cuenta-cobro" };
 
   function fechaHora(iso) {
     const [fecha, hora] = iso.split("T");
@@ -150,9 +151,19 @@
       <tr data-tipo="${esc(d.tipo)}" data-documento="${esc(d.id_documento)}">
       <td>${esc(fechaHora(d.fecha_generacion))}</td><td>${esc(TIPOS_DE_DOCUMENTO[d.tipo] || d.tipo)}</td>
       <td>${esc(d.numero)}</td>
-      <td><span class="estado ${esc(d.estado_envio)}">${esc(d.estado_envio)}</span></td></tr>`).join("")
-      || '<tr><td colspan="4">Todavía no hay documentos generados.</td></tr>';
+      <td><span class="estado ${esc(d.estado_envio)}">${esc(d.estado_envio)}</span></td>
+      <td>${d.estado_envio === "ERROR" ? `<button class="solo-auxiliar" data-reenviar="${esc(RUTAS_DE_DOCUMENTO[d.tipo])}/${esc(d.id_documento)}">Reenviar</button>` : ""}</td></tr>`).join("")
+      || '<tr><td colspan="5">Todavía no hay documentos generados.</td></tr>';
   }
+
+  // Reenviar (HU-05): solo el auxiliar y solo los documentos cuyo envío quedó en ERROR.
+  document.getElementById("historial_documental").addEventListener("click", async (evento) => {
+    const boton = evento.target.closest("button[data-reenviar]");
+    if (!boton) return;
+    const r = await api(`/documentos/${boton.dataset.reenviar}/reenvio`, { method: "POST" });
+    await cargarHistorial();
+    avisar(r.ok, r.ok ? `${r.cuerpo.mensaje}.` : textoError(r.cuerpo));
+  });
 
   document.getElementById("buscar").addEventListener("click", () => {
     idColaborador = document.getElementById("id_colaborador").value;
