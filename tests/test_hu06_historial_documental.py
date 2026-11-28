@@ -68,7 +68,7 @@ def test_e3_si_el_ultimo_envio_fallo_el_estado_es_error(eventos):
 # ---------- agrupar_por_documento() ----------
 
 def test_agrupar_sin_registros_devuelve_una_lista_vacia():
-    assert agrupar_por_documento([]) == []
+    assert not agrupar_por_documento([])
 
 
 def test_agrupar_un_documento_con_varios_eventos():
