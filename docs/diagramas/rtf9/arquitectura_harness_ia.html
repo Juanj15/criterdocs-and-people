@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Arquitectura de pruebas con harness e IA</title>
+<style>
+  :root { --navy:#12103a; --ink:#2b2d42; --muted:#5b6070; --line:#8a8fa3;
+          --ci:#e8eefc; --ci-b:#3a5bd9; --ia:#f3ecfd; --ia-b:#7c4dff; --h:#e7f6ef; --h-b:#1a7f53;
+          --sut:#fdf1e7; --sut-b:#d9661f; --ext:#eef0f3; --ext-b:#6b7280; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:#fff; font-family: "Segoe UI", Arial, sans-serif; color:var(--ink); }
+  #lienzo { position:relative; width:1800px; height:1240px; padding:28px 32px; }
+  h1 { margin:0 0 4px; font-size:26px; color:var(--navy); }
+  .sub { margin:0; font-size:15px; color:var(--muted); }
+  .zona { position:absolute; border:2px solid; border-radius:14px; padding:40px 16px 16px; }
+  .zona > .titulo { position:absolute; top:10px; left:16px; font-weight:700; font-size:16px; letter-spacing:.02em; }
+  .zona > .titulo span { font-weight:400; color:var(--muted); }
+  .caja { position:absolute; background:#fff; border:1.6px solid; border-radius:10px; padding:10px 12px; font-size:14px; line-height:1.32; }
+  .caja b { display:block; font-size:16.5px; color:var(--navy); margin-bottom:2px; }
+  .caja i { display:block; font-style:normal; font-size:13px; color:var(--muted); margin-bottom:4px; }
+  .ci  { background:var(--ci);  border-color:var(--ci-b); }  .ci  .titulo { color:var(--ci-b); }  .ci  .caja { border-color:var(--ci-b); }
+  .ia  { background:var(--ia);  border-color:var(--ia-b); }  .ia  .titulo { color:var(--ia-b); }  .ia  .caja { border-color:var(--ia-b); }
+  .hr  { background:var(--h);   border-color:var(--h-b); }   .hr  .titulo { color:var(--h-b); }   .hr  .caja { border-color:var(--h-b); }
+  .sut { background:var(--sut); border-color:var(--sut-b); } .sut .titulo { color:var(--sut-b); } .sut .caja { border-color:var(--sut-b); }
+  .ext { background:var(--ext); border-color:var(--ext-b); }
+  .ext.caja { border-style:dashed; }
+  .persona { background:var(--navy); color:#fff; border-color:var(--navy); }
+  .persona b, .persona i { color:#fff; }
+  .doble { border-style:dashed !important; background:#fffaf5; }
+  svg#flechas { position:absolute; left:0; top:0; pointer-events:none; }
+  .etq { position:absolute; font-size:13px; background:#fff; padding:1px 6px; border-radius:9px; border:1px solid #d5d8e0; color:var(--ink); white-space:nowrap; }
+  .num { display:inline-block; min-width:18px; height:18px; border-radius:9px; background:var(--navy); color:#fff; font-size:11px; font-weight:700; text-align:center; line-height:18px; margin-right:4px; }
+  .num.a { background:var(--ia-b); }
+  .leyenda { position:absolute; left:32px; bottom:22px; font-size:13px; color:var(--muted); display:flex; gap:22px; align-items:center; }
+  .leyenda span.sw { display:inline-block; width:14px; height:14px; border-radius:3px; border:1.6px solid; vertical-align:-2px; margin-right:6px; }
+</style>
+</head>
+<body>
+<div id="lienzo">
+  <h1>Arquitectura de pruebas con harness e IA · CriterDocs and People</h1>
+  <p class="sub">Diagrama de bloques (nivel de contenedores C4). Caso aplicado: HU-04 cuentas de cobro y HU-02 contratos.</p>
+
+  <!-- Actores externos -->
+  <div class="caja persona" id="dev" style="left:32px; top:236px; width:200px;"><b>Desarrollador</b><i>Yo, en VS Code</i>Hace push o abre un Pull Request y revisa lo que propone la IA</div>
+  <div class="caja ext" id="jira" style="left:32px; top:470px; width:200px;"><b>Jira</b><i>Sistema externo</i>Criterios de aceptación y casos CP de la matriz</div>
+
+  <!-- Pipeline -->
+  <div class="zona ci" style="left:270px; top:200px; width:1498px; height:186px;">
+    <div class="titulo">Pipeline CI/CD <span>· GitHub Actions</span></div>
+  </div>
+  <div class="caja" id="orq" style="left:290px; top:246px; width:220px; border-color:var(--ci-b);"><b>Disparador</b><i>.github/workflows/calidad.yml</i>Corre en cada push y PR, y en la noche para la mutación</div>
+  <div class="caja" id="lint" style="left:560px; top:246px; width:200px; border-color:var(--ci-b);"><b>Análisis estático</b><i>Pylint</i>Detiene el pipeline si baja de 10/10</div>
+  <div class="caja" id="capas" style="left:810px; top:246px; width:260px; border-color:var(--ci-b);"><b>Pruebas por capas</b><i>unitarias → API → funcionales</i>Llama al harness; si una capa falla, no sigue a la siguiente</div>
+  <div class="caja" id="mut" style="left:1120px; top:246px; width:250px; border-color:var(--ci-b);"><b>Pruebas de mutación</b><i>mutmut · ejecución nocturna</i>Cambia el código a propósito para medir si las pruebas lo notan</div>
+  <div class="caja" id="rep" style="left:1420px; top:246px; width:330px; border-color:var(--ci-b);"><b>Reportes y retroalimentación</b><i>pytest-cov, Newman htmlextra, trazas de Playwright</i>Cobertura de ramas, resultados por caso CP y comentario en el PR</div>
+
+  <!-- Módulo IA -->
+  <div class="zona ia" style="left:270px; top:420px; width:660px; height:446px;">
+    <div class="titulo">Módulo de IA <span>· propone, no aprueba</span></div>
+  </div>
+  <div class="caja" id="gen" style="left:300px; top:466px; width:290px; border-color:var(--ia-b);"><b>Generador de casos</b><i>LLM + agentes planner y generator de Playwright</i>Convierte un criterio de aceptación y sus casos CP en pruebas pytest y Playwright</div>
+  <div class="caja" id="sel" style="left:610px; top:466px; width:300px; border-color:var(--ia-b);"><b>Selector de pruebas por impacto</b><i>mapa archivo → pruebas (cobertura por prueba)</i>Ordena primero las pruebas que tocan los archivos del cambio</div>
+  <div class="caja" id="filtro" style="left:300px; top:640px; width:290px; border-color:var(--ia-b);"><b>Filtro de aceptación</b><i>pytest ×5 + cobertura + mutmut</i>Corre cada candidata en el harness y solo deja la que pasa siempre y cubre algo nuevo</div>
+  <div class="caja" id="anal" style="left:610px; top:640px; width:300px; border-color:var(--ia-b);"><b>Analista de fallos</b><i>LLM + agente healer de Playwright</i>Dice si el fallo es del código, de la prueba o del entorno, y propone el arreglo</div>
+  <div class="caja ext" id="llm" style="left:330px; top:796px; width:580px;"><b>API de LLM</b> <i style="display:inline">· sistema externo · recibe código y criterios, nunca datos reales de colaboradores</i></div>
+
+  <!-- Harness -->
+  <div class="zona hr" style="left:970px; top:420px; width:798px; height:446px;">
+    <div class="titulo" style="left:auto; right:16px;">Test Harness <span>· arnés de ejecución</span></div>
+  </div>
+  <div class="caja" id="run" style="left:990px; top:466px; width:240px; border-color:var(--h-b);"><b>Test runners</b><i>pytest (marcas) y Newman</i>Descubren y ejecutan las suites: unitarias, API y funcionales</div>
+  <div class="caja" id="fix" style="left:1268px; top:466px; width:220px; border-color:var(--h-b);"><b>Fixtures</b><i>conftest.py</i>Usuarios por rol, colaboradores ficticios, servidor de prueba</div>
+  <div class="caja" id="datos" style="left:1526px; top:466px; width:222px; border-color:var(--h-b);"><b>Datos sintéticos</b><i>tests/funcionales/datos</i>Cédulas inventadas y PDF de prueba, nunca datos reales</div>
+  <div class="caja" id="drv" style="left:990px; top:680px; width:240px; border-color:var(--h-b);"><b>Drivers</b><i>TestClient, Playwright, Newman</i>Llaman al sistema como lo haría la API o el usuario</div>
+  <div class="caja" id="dob" style="left:1268px; top:680px; width:480px; border-color:var(--h-b);"><b>Dobles de prueba</b><i>unittest.mock y repositorios en memoria</i>Fake del repositorio · stub del PDF que falla a propósito · stub del reloj en el corte del 25/11/2026 · mock que verifica un solo guardado</div>
+
+  <!-- SUT -->
+  <div class="zona sut" style="left:270px; top:920px; width:1498px; height:220px;">
+    <div class="titulo" style="top:auto; bottom:12px;">Sistema bajo prueba (SUT) <span>· CriterDocs and People</span></div>
+  </div>
+  <div class="caja" id="web" style="left:290px; top:968px; width:240px; border-color:var(--sut-b);"><b>Pantallas web</b><i>HTML + JS, selector de perfil</i>Registro, ficha, contratos y cuentas de cobro (HU-04)</div>
+  <div class="caja" id="api" style="left:570px; top:968px; width:220px; border-color:var(--sut-b);"><b>API</b><i>FastAPI</i>Endpoints con control de rol</div>
+  <div class="caja" id="svc" style="left:830px; top:968px; width:330px; border-color:var(--sut-b);"><b>Servicios de negocio</b><i>Python</i>Colaborador, documentos, contrato (HU-02) y cuentas de cobro (HU-04)</div>
+  <div class="zona doble" id="deps" style="left:1250px; top:950px; width:508px; height:176px; border-width:1.6px; border-color:var(--sut-b); padding:0;">
+    <div class="titulo" style="font-size:13px; top:6px; left:12px; color:var(--sut-b);">Dependencias que el harness reemplaza</div>
+  </div>
+  <div class="caja" id="repo" style="left:1264px; top:982px; width:150px; border-color:var(--sut-b);"><b>Repositorios</b><i>memoria → PostgreSQL</i>Datos del negocio</div>
+  <div class="caja" id="pdf" style="left:1428px; top:982px; width:150px; border-color:var(--sut-b);"><b>Generador PDF</b><i>fpdf2</i>Contrato en PDF</div>
+  <div class="caja" id="reloj" style="left:1592px; top:982px; width:152px; border-color:var(--sut-b);"><b>Reloj</b><i>fecha del sistema</i>Corte del 25</div>
+
+  <div class="leyenda">
+    <span><span class="num">1</span>Flujo de cada push o PR</span>
+    <span><span class="num a">A</span>criterio y casos CP <span class="num a">B</span>pruebas candidatas <span class="num a">C</span>PR con las pruebas que pasaron el filtro</span>
+    <span><span class="sw" style="border-color:var(--h-b); border-style:dashed;"></span>Lo que el doble reemplaza en la prueba</span>
+    <span><span class="sw" style="border-color:var(--ext-b); border-style:dashed;"></span>Sistema externo</span>
+  </div>
+  <svg id="flechas" width="1800" height="1240"></svg>
+</div>
+<script>
+const L = document.getElementById("lienzo"), S = document.getElementById("flechas");
+const caja = id => { const e=document.getElementById(id); return {x:e.offsetLeft, y:e.offsetTop, w:e.offsetWidth, h:e.offsetHeight}; };
+const punto = (r, lado, f=0.5) => ({ t:{x:r.x+r.w*f, y:r.y}, b:{x:r.x+r.w*f, y:r.y+r.h}, l:{x:r.x, y:r.y+r.h*f}, r:{x:r.x+r.w, y:r.y+r.h*f} })[lado];
+S.innerHTML = `<defs>
+ <marker id="m" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#3b3f52"/></marker>
+ <marker id="ma" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#7c4dff"/></marker>
+ <marker id="md" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#1a7f53"/></marker></defs>`;
+const R = id => caja(id);
+function dibujar(pts, tipo, texto, num, seg, dy) {
+  const col = tipo==="ia" ? "#7c4dff" : tipo==="doble" ? "#1a7f53" : "#3b3f52";
+  const mk = tipo==="ia" ? "ma" : tipo==="doble" ? "md" : "m";
+  const dash = tipo==="doble" ? ' stroke-dasharray="6 5"' : '';
+  S.insertAdjacentHTML("beforeend", `<polyline points="${pts.map(p=>p.x+","+p.y).join(" ")}" fill="none" stroke="${col}" stroke-width="2"${dash} stroke-linejoin="round" marker-end="url(#${mk})"/>`);
+  if (texto || num) {
+    const k = seg ?? Math.floor((pts.length-1)/2), q0 = pts[k], q1 = pts[k+1];
+    const e = document.createElement("div"); e.className = "etq";
+    e.innerHTML = (num ? `<span class="num${tipo==="ia"?" a":""}" style="${texto?"":"margin:0"}">${num}</span>` : "") + (texto||"");
+    if (!texto) { e.style.padding="1px"; e.style.border="none"; e.style.background="transparent"; }
+    L.appendChild(e);
+    e.style.left = ((q0.x+q1.x)/2 - e.offsetWidth/2) + "px";
+    e.style.top = ((q0.y+q1.y)/2 - e.offsetHeight/2 + (dy||0)) + "px";
+  }
+}
+const cx = (r,f=0.5) => r.x + r.w*f, cy = (r,f=0.5) => r.y + r.h*f, bot = r => r.y + r.h, der = r => r.x + r.w;
+// horizontal directo entre cajas de la misma fila (a la altura del centro de b)
+const h = (a, b, tipo, t, n, dy) => { const A=R(a), B=R(b), y=cy(B); dibujar([{x:der(A),y},{x:B.x,y}], tipo, t, n, 0, dy); };
+// baja de a, cruza en y, y baja a b
+const vhv = (a, fa, b, fb, y, tipo, t, n, seg) => { const A=R(a), B=R(b); dibujar([{x:cx(A,fa),y:bot(A)},{x:cx(A,fa),y},{x:cx(B,fb),y},{x:cx(B,fb),y:B.y}], tipo, t, n, seg ?? 1); };
+// sube de a, cruza en y, y baja/sube a b por debajo
+const subir = (a, fa, b, fb, y, tipo, t, n) => { const A=R(a), B=R(b); dibujar([{x:cx(A,fa),y:A.y},{x:cx(A,fa),y},{x:cx(B,fb),y},{x:cx(B,fb),y:(B.y>y?B.y:bot(B))}], tipo, t, n, 1); };
+const zIA = {y:420, b:840}, zPipe = {b:370}, zSUT = {y:890};
+
+// Flujo principal
+(() => { const D=R("dev"), O=R("orq"), y=cy(O); dibujar([{x:der(D),y},{x:O.x,y}], null, "", "1", 0); })();
+h("orq","lint"); h("lint","capas"); h("capas","mut"); h("mut","rep");
+vhv("capas",0.3,"sel",0.7,400,null,"diff del cambio","2");
+vhv("capas",0.8,"run",0.5,400,null,"","");
+h("sel","run",null,"","3");
+(() => { const A=R("run"), B=R("drv"), x=cx(A,0.35); dibujar([{x,y:bot(A)},{x,y:B.y}], null, "ejecuta", "4", 0); })();
+h("run","fix",null,"usa"); h("fix","datos");
+vhv("run",0.85,"dob",0.12,(bot(R("run"))+R("dob").y)/2,null,"inyecta","");
+vhv("drv",0.25,"web",0.5,884,null,"navegador (Playwright)","",1);
+vhv("drv",0.75,"api",0.6,904,null,"HTTP (TestClient, Newman)","",1);
+h("web","api"); h("api","svc");
+(() => { const A=R("svc"), B=R("repo"), y=cy(B); dibujar([{x:der(A),y},{x:B.x,y}], null, "usa", "", 0); })();
+(() => { const A=R("dob"), B=R("deps"), x=cx(A,0.9); dibujar([{x,y:bot(A)},{x,y:B.y}], "doble", "reemplazan en la prueba", "", 0); })();
+subir("run",0.85,"rep",0.3,410,null,"resultados","5");
+(() => { const A=R("rep"), D=R("dev"); const pts=[{x:cx(A),y:A.y},{x:cx(A),y:150},{x:cx(D),y:150},{x:cx(D),y:D.y}]; dibujar(pts,null,"cobertura y estado en el PR","6",1); })();
+(() => { const A=R("run"), B=R("anal"), y0=cy(A,0.8), y1=cy(B,0.5); dibujar([{x:A.x,y:y0},{x:950,y:y0},{x:950,y:y1},{x:der(B),y:y1}], null, "si algo falla", "", 1); })();
+(() => { const A=R("anal"), B=R("llm"), x=cx(A); dibujar([{x,y:bot(A)},{x,y:B.y}], null, "", "", 0); })();
+// Flujo de generación
+(() => { const J=R("jira"), G=R("gen"), y=cy(G,0.45); dibujar([{x:der(J),y},{x:G.x,y}], "ia", "", "A", 0); })();
+(() => { const A=R("gen"), B=R("filtro"), x=cx(A,0.5); dibujar([{x,y:bot(A)},{x,y:B.y}], "ia", "", "B", 0); })();
+(() => { const A=R("gen"), B=R("llm"), y=cy(A,0.75); dibujar([{x:der(A),y},{x:600,y},{x:600,y:B.y}], "ia", "", "", 0); })();
+(() => { const F=R("filtro"), D=R("dev"), y=cy(F); dibujar([{x:F.x,y},{x:250,y},{x:250,y:420},{x:cx(D),y:420},{x:cx(D),y:bot(D)}], "ia", "", "C", 1); })();
+</script>
+</body>
+</html>
